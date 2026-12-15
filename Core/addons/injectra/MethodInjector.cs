@@ -13,8 +13,9 @@ namespace Injectra.Godot;
 /// <summary>Injects explicitly marked methods using one resolver. Intended for use on the Godot main thread.</summary>
 internal sealed class MethodInjector
 {
+	// Share only method metadata. Weak keys allow collectible script types to unload.
+	private static readonly ConditionalWeakTable<Type, InjectionMethod[]> Plans = new();
 	private readonly IResolver _resolver;
-	private Dictionary<Type, InjectionMethod[]>? _methods;
 
 	/// <summary>Creates an injector bound to the supplied resolver.</summary>
 	/// <exception cref="ArgumentNullException">The resolver is null.</exception>
@@ -44,12 +45,7 @@ internal sealed class MethodInjector
 		if (target is IGeneratedInjectable generated && generated.TryInject(type, _resolver))
 			return;
 
-		if (_methods is null || !_methods.TryGetValue(type, out var methods))
-		{
-			methods = Prepare(target);
-			(_methods ??= []).Add(type, methods);
-		}
-
+		var methods = Plans.GetOrAdd(type, Prepare, target);
 		foreach (var injection in methods)
 		{
 			var arguments = new object[injection.Dependencies.Length];
@@ -102,11 +98,11 @@ internal sealed class MethodInjector
 		scope.Prepare(owner);
 	}
 
-	private static InjectionMethod[] Prepare(object target)
+	private static InjectionMethod[] Prepare(Type type, object target)
 	{
 		var methods = new List<InjectionMethod>();
 		var virtualMethods = new Dictionary<MethodInfo, int>();
-		Visit(target.GetType());
+		Visit(type);
 		return methods.ToArray();
 
 		void Visit(Type current)

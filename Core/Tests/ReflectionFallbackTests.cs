@@ -25,6 +25,16 @@ internal static partial class ReflectionFallbackTests
 			if (!ReferenceEquals(node.Dependency, dependency)
 			    || !node.Calls.SequenceEqual(["Override", "Leaf", "Override", "Leaf"]))
 				throw new InvalidOperationException("Fallback must preserve user ancestry, overrides, order and cached repeated injection above Node2D.");
+
+			var replacement = new InjectionDependency();
+			using var child = container.CreateChild(local => local.RegisterInstance(replacement));
+			new MethodInjector(child).Inject(node);
+			if (!ReferenceEquals(node.Dependency, replacement))
+				throw new InvalidOperationException("A shared reflection plan must resolve arguments from the current child.");
+
+			injector.Inject(node);
+			if (!ReferenceEquals(node.Dependency, dependency))
+				throw new InvalidOperationException("A child override must not leak into the parent injector.");
 		}
 		finally
 		{

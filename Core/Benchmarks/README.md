@@ -4,6 +4,19 @@ Short microbenchmarks running on the Godot main thread with real nodes, the actu
 `MethodInjector`, generated injection code and an Injectra container.
 No runtime injector changes or simulated Godot types are required.
 
+## Shared reflection plans on .NET 10 — 2026-12-15
+
+Medians from three runs before and after the change, using the setup below.
+Warmup prepares the plan for the benchmark type. A new injector can now reuse it.
+The first lookup for an unfamiliar type still requires reflection.
+
+| Injection | Before (ns/op) | After (ns/op) | Before (B/op) | After (B/op) |
+| --- | ---: | ---: | ---: | ---: |
+| Generated / warm | 45.14 | 46.09 | 0 | 0 |
+| Reflection / warm | 68.95 | 67.38 | 48 | 48 |
+| Generated / cold | 50.61 | 49.58 | 32 | 24 |
+| Reflection / cold | 6088.08 | 70.98 | 6088 | 72 |
+
 ## .NET 10 baseline — 2026-12-15
 
 Commit `1e547b7`, Injectra 0.9.1-alpha.1 from NuGet, Godot 4.6.1 .NET, SDK 10.0.116,
@@ -35,8 +48,8 @@ operation. Cleanup and native Godot allocations are excluded.
 | Full scope, injection discovery bypassed | 2257.30 | 2201.99–2317.23 | 3902.66 |
 | Full scope, current implementation | 2753.24 | 2698.82–2763.91 | 3824 |
 
-A fresh injector discovers the reflection plan on every operation. Reusing the injector avoids
-that discovery but still allocates an argument array. The generated path uses typed calls.
+At baseline, a fresh injector discovered the reflection plan on every operation. Reusing the injector avoided
+that discovery but still allocated an argument array. The generated path uses typed calls.
 In the single-node scene test, both creation paths allocated 328 managed bytes per operation.
 
 The same child scope operation measured 2.48 µs in the container suite and 2.75 µs in the preparation
@@ -80,10 +93,9 @@ there are no statistical confidence intervals or subprocess isolation.
 
 ## Cases
 
-- **Warm:** reuse one injector, including its prepared reflection plan.
-- **Cold:** create a new injector and inject once per operation. Includes injector
-  allocation and reflection plan discovery. The process, JIT, runtime metadata
-  and container are already warm; this is not a process-first-call benchmark.
+- **Warm** reuses one injector.
+- **Cold** creates a new injector for each operation. Only the injector is new.
+  The shared plan, process, JIT and container are already warm.
 
 Both paths call the same inherited `Construct` body with three references to one
 registered singleton. Generated injection uses typed resolution; fallback uses
@@ -96,7 +108,7 @@ cost remain included in both paths; no baseline subtraction is applied.
 the generator's supported target shapes and uses the reflection fallback. Its
 inherited generated implementation rejects the different runtime type. Fallback
 therefore also includes this failed fast-path check and one extra inheritance
-level during cold plan discovery. The benchmark verifies both path selections
+level during initial plan discovery. The benchmark verifies both path selections
 and dependency identities, then frees both nodes.
 
 ## Earlier local-source baseline — 2026-11-23

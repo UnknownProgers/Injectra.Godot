@@ -271,7 +271,8 @@ Types with no injection methods get an empty plan, avoiding reflection discovery
 Each plan accepts only its exact runtime type, so an uncovered descendant cannot silently miss its own methods.
 
 Valid nested/generic targets, custom external base classes, and methods the generator cannot call directly use reflection fallback.
-Each injector caches reflection plans by runtime type. Discovery skips Godot's framework classes but checks user ancestors.
+Injectors share reflection plans by runtime type. The cache holds weak references to type keys.
+Each injection resolves arguments from its own container. Discovery skips Godot's framework classes but checks user ancestors.
 The addon still works without the generator through this fallback.
 
 Referenced resources are not traversed, and `RegisterInstance` does not automatically invoke `[Inject]`.
@@ -448,16 +449,16 @@ The editor build used compiler optimizations with tiered compilation disabled.
 
 | Operation | Time | Managed allocation per operation |
 | --- | ---: | ---: |
-| Generated injection, reused injector | 45 ns | 0 B |
-| Reflection injection, reused injector | 69 ns | 48 B |
-| Generated injection, new injector | 51 ns | 32 B |
-| Reflection injection, new injector | 6.02 µs | 6,088 B |
-| Instantiate a single-node PackedScene | 1.47 µs | 328 B |
-| Instantiate through SceneFactory and inject the root | 1.55 µs | 328 B |
-| Create and prepare a child scope with four user registrations | 2.48 µs | 3,824 B |
+| Generated injection, reused injector | 46 ns | 0 B |
+| Reflection injection, reused injector | 67 ns | 48 B |
+| Generated injection, new injector | 50 ns | 24 B |
+| Reflection injection, new injector | 71 ns | 72 B |
+| Instantiate a single-node PackedScene | 1.48 µs | 328 B |
+| Instantiate through SceneFactory and inject the root | 1.56 µs | 328 B |
+| Create and prepare a child scope with four user registrations | 2.52 µs | 3,816 B |
 
-Injection uses an existing node with three singleton arguments. A new injector repeats reflection
-discovery on the fallback path. The scene and child scope stay outside the scene tree.
+Injection uses an existing node with three singleton arguments. Warmup prepares the shared reflection plan
+before timing either injector scenario. The scene and child scope stay outside the scene tree.
 Cleanup and native allocations are excluded. See the [full results and reproduction commands](Core/Benchmarks/README.md).
 
 ## Current limits
