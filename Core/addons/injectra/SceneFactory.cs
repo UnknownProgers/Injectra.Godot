@@ -11,7 +11,6 @@ namespace Injectra.Godot;
 public sealed class SceneFactory
 {
 	private readonly MethodInjector _injector;
-	private readonly IResolver _resolver;
 	private readonly Dictionary<string, PackedScene>? _scenes;
 	private readonly SceneFactory? _parent;
 
@@ -27,7 +26,6 @@ public sealed class SceneFactory
 	public SceneFactory(IResolver resolver)
 	{
 		_injector = new MethodInjector(resolver);
-		_resolver = resolver;
 	}
 
 	/// <summary>Creates the scene registered for the exact C# node type, using the nearest scope mapping.</summary>
@@ -87,11 +85,7 @@ public sealed class SceneFactory
 				throw new InvalidCastException($"Scene {scene.ResourcePath} has root {instance.GetType()}, expected {typeof(T)}.");
 
 			if (instance is InjectraScope scope)
-			{
-				if (_resolver is not Container owner)
-					throw new InvalidOperationException("Creating a scope scene requires a container-backed scene factory.");
-				scope.Prepare(parent, owner);
-			}
+				_injector.PrepareScope(scope);
 			else if (injection == SceneInjection.Tree)
 				_injector.InjectTree(instance);
 			else

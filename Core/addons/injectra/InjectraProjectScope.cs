@@ -49,8 +49,18 @@ public partial class InjectraProjectScope : InjectraScope
 		SetPhysicsProcess(Enabled && AutoPhysicsTick);
 	}
 
-	internal void PrepareLifecycle()
+	internal void BuildRoot(string? containerName)
 	{
+		if (Active is not null && !ReferenceEquals(Active, this))
+			throw new InvalidOperationException("Only one project scope can be active.");
+
+		Active = this;
+		var builder = new ContainerBuilder(containerName);
+		Install(builder, null);
+		if (Enabled)
+			builder.UseLifecycle(ConfigureLifecycle);
+
+		builder.Build(InjectNodes);
 		if (!Enabled)
 			return;
 
@@ -71,14 +81,6 @@ public partial class InjectraProjectScope : InjectraScope
 	{
 		if (AutoPhysicsTick && _lifecycle is { IsInitialized: true })
 			_lifecycle.Dispatch<IPhysicsTickable, double>(delta);
-	}
-
-	internal void Activate()
-	{
-		if (Active is not null && !ReferenceEquals(Active, this))
-			throw new InvalidOperationException("Only one project scope can be active.");
-
-		Active = this;
 	}
 
 	internal void Deactivate()

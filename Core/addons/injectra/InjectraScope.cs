@@ -69,7 +69,7 @@ public partial class InjectraScope : Node
 	protected virtual void ConfigureLifecycle(InjectraLifecycle lifecycle) =>
 		lifecycle.RegisterPhase<IPhysicsTickable, double>(static (service, delta) => service.PhysicsTick(delta));
 
-	internal void Prepare(Node? parent = null, Container? parentContainer = null)
+	internal void Prepare(Container? parentContainer = null)
 	{
 		if (_closed)
 			throw new InvalidOperationException("A closed scope cannot be prepared again.");
@@ -86,32 +86,24 @@ public partial class InjectraScope : Node
 			var containerName = nodeName.IsEmpty ? null : nodeName.ToString();
 			if (this is InjectraProjectScope project)
 			{
-				for (var ancestor = parent ?? GetParent(); ancestor is not null; ancestor = ancestor.GetParent())
-					if (ancestor is InjectraScope)
-						throw new InvalidOperationException("A project scope cannot be nested inside another scope.");
+				if (FindAncestorScope() is not null)
+					throw new InvalidOperationException("A project scope cannot be nested inside another scope.");
 
 				if (parentContainer is not null)
 					throw new InvalidOperationException("A project scope cannot be created through another container.");
 
-				project.Activate();
-				var builder = new ContainerBuilder(containerName);
-				Install(builder, null);
-				if (project.Enabled)
-					builder.UseLifecycle(ConfigureLifecycle);
-
-				_container = builder.Build(InjectNodes);
-				project.PrepareLifecycle();
+				project.BuildRoot(containerName);
 			}
 			else
 			{
 				var active = InjectraProjectScope.Active
 					?? throw new InvalidOperationException("Add an InjectraProjectScope scene as an Autoload before any dependent scopes.");
 				if (parentContainer is null)
-					parentContainer = FindParentContainer(parent ?? GetParent(), active);
+					parentContainer = (FindAncestorScope() ?? active).Container;
 				else if (!parentContainer.TryResolve<InjectraProjectScope>(out var projectScope) || !ReferenceEquals(projectScope, active))
 					throw new InvalidOperationException("The parent container must belong to the active InjectraProjectScope.");
 
-				_container = parentContainer.CreateChild(builder => Install(builder, parentContainer), InjectNodes, containerName);
+				parentContainer.CreateChild(builder => Install(builder, parentContainer), InjectNodes, containerName);
 			}
 		}
 		catch (Exception setupError)
@@ -128,8 +120,9 @@ public partial class InjectraScope : Node
 		}
 	}
 
-	private void InjectNodes(Container container)
+	private protected void InjectNodes(Container container)
 	{
+		// Nested scopes need their parent container before Build or CreateChild returns.
 		_container = container;
 		var injector = new MethodInjector(container);
 		if (Injection == SceneInjection.Tree)
@@ -138,18 +131,16 @@ public partial class InjectraScope : Node
 			injector.Inject(this);
 	}
 
-	private static Container FindParentContainer(Node? parent, InjectraProjectScope project)
+	private InjectraScope? FindAncestorScope()
 	{
-		for (var ancestor = parent; ancestor is not null; ancestor = ancestor.GetParent())
+		for (var ancestor = GetParent(); ancestor is not null; ancestor = ancestor.GetParent())
 			if (ancestor is InjectraScope scope)
-			{
-				return scope.Container;
-			}
+				return scope;
 
-		return project.Container;
+		return null;
 	}
 
-	private void Install(ContainerBuilder builder, Container? parentContainer)
+	private protected void Install(ContainerBuilder builder, Container? parentContainer)
 	{
 		if (SceneRegistry is not null && !IsInstanceValid(SceneRegistry))
 			throw new InvalidOperationException("The scene registry has been freed.");

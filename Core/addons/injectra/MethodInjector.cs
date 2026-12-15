@@ -89,14 +89,17 @@ internal sealed class MethodInjector
 		Inject(root);
 		foreach (var child in root.GetChildren())
 			if (child is InjectraScope scope)
-			{
-				if (_resolver is not Container owner)
-					throw new InvalidOperationException("Preparing a scope subtree requires a container-backed resolver.");
-
-				scope.Prepare(parentContainer: owner);
-			}
+				PrepareScope(scope);
 			else
 				InjectTree(child);
+	}
+
+	internal void PrepareScope(InjectraScope scope)
+	{
+		if (_resolver is not Container owner)
+			throw new InvalidOperationException("Preparing a scope subtree requires a container-backed resolver.");
+
+		scope.Prepare(owner);
 	}
 
 	private static InjectionMethod[] Prepare(object target)
