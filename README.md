@@ -15,9 +15,13 @@ Register your services in a scope, then receive them in your nodes through `[Inj
 The addon creates the container, injects selected nodes, and closes it when the scope leaves the scene tree.
 [Injectra](https://github.com/UnknownProgers/Injectra) provides the engine-independent container.
 
-**Alpha.** Tested on Linux with Godot **4.6.1 .NET**, **.NET 11**, and **C# 15**.
-The current Injectra package requires .NET 11; a project targeting .NET 8 must be retargeted before installation.
+**Alpha.** Tested on Linux with Godot **4.6.1 .NET**, **.NET 10**, and **C# 14**.
+The current Injectra package requires .NET 10; a project targeting .NET 8 must be retargeted before installation.
 This addon is for C# projects using the .NET edition of Godot.
+
+The integration tests check the runtime loaded by Godot. On Linux with multiple runtimes installed,
+Godot 4.6.1 may load .NET 11 even when the SDK selected by `global.json` builds for .NET 10.
+For these tests, launch Godot with `DOTNET_ROOT` pointing to an isolated .NET 10 installation.
 
 ## What it provides
 
@@ -37,7 +41,7 @@ This addon is for C# projects using the .NET edition of Godot.
 
 ```xml
 <ItemGroup>
-	<PackageReference Include="Injectra" Version="0.7.2-alpha.1" />
+	<PackageReference Include="Injectra" Version="0.9.0-alpha.1" />
 	<PackageReference Include="Injectra.Godot.Generation" Version="0.9.9-alpha.1" PrivateAssets="all"/>
 </ItemGroup>
 ```

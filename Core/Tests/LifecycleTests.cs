@@ -15,8 +15,8 @@ public partial class LifecycleTests : Node
 	{
 		try
 		{
-			Check(Environment.Version.Major == 11, "Godot must actually load .NET 11.");
 			GD.Print($"Runtime: {RuntimeInformation.FrameworkDescription}; Godot: {Engine.GetVersionInfo()["string"]}");
+			Check(Environment.Version.Major == 10, "Godot must actually load .NET 10.");
 			DetachedHierarchyIsConstructedBeforeCallbacks();
 			PackedSceneCanBePreparedBeforeAddChild();
 			ReadyDoesNotRepeatWithoutRequestReady();
@@ -29,7 +29,7 @@ public partial class LifecycleTests : Node
 			ProjectScopeTests.Run(this);
 			DiagnosticsTests.RunIndependentRoots(this);
 			await GodotLifecycleTests.Run(this);
-			GD.Print("PASS: 3 Godot lifecycle tests, .NET 11, Injectra integration.");
+			GD.Print("PASS: 3 Godot lifecycle tests, .NET 10, Injectra integration.");
 			GetTree().Quit();
 		}
 		catch (Exception error)

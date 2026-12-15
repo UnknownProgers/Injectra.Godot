@@ -14,7 +14,7 @@ fallback.
 Generated calls use the current resolver and preserve injection error causes.
 
 The generator is built separately from the game; only its generated C# code becomes part of the game assembly.
-Requires a C# Godot .NET project with the matching addon sources installed. The current addon targets .NET 11.
+Requires a C# Godot .NET project with the matching addon sources installed. The current addon targets .NET 10.
 Install alongside the matching addon release:
 
 ```xml

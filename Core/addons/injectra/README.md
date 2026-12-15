@@ -8,12 +8,12 @@ A lightweight C# runtime dependency injection addon for Godot, built on [Injectr
 2. Add the container and method generator packages to your game, then build:
 
    ```sh
-   dotnet add MyGame.csproj package Injectra --version 0.7.2-alpha.1
+   dotnet add MyGame.csproj package Injectra --version 0.9.0-alpha.1
    dotnet add MyGame.csproj package Injectra.Godot.Generation --version 0.9.9-alpha.1
    dotnet build MyGame.csproj
    ```
 
-Tested with Godot 4.6.1 .NET, .NET 11 and C# 15. Your game must target .NET 11.
+Tested with Godot 4.6.1 .NET, .NET 10 and C# 14. Your game must target .NET 10.
 Use the generator version matching the addon release; no manual analyzer or DLL references are needed.
 
 The runtime DI features do not require editor plugin activation. These sources compile with the game.
