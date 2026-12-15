@@ -20,6 +20,11 @@ internal static partial class ReflectionFallbackTests
 			if ((object)node is IGeneratedInjectable)
 				throw new InvalidOperationException("Nested test types must exercise reflection fallback.");
 			var injector = new MethodInjector(container);
+			var probe = new ArgumentProbe();
+			injector.Inject(probe);
+			if (probe.Arguments.Length != 5 || probe.Arguments.Any(argument => !ReferenceEquals(argument, dependency)))
+				throw new InvalidOperationException("Fallback must pass all arguments beyond the inline buffer capacity.");
+
 			injector.Inject(node);
 			injector.Inject(node);
 			if (!ReferenceEquals(node.Dependency, dependency)
@@ -41,6 +46,17 @@ internal static partial class ReflectionFallbackTests
 			node.Free();
 		}
 		GD.Print("PASS: reflection fallback preserves user inheritance above Godot framework classes.");
+	}
+
+	private sealed class ArgumentProbe
+	{
+		internal InjectionDependency[] Arguments { get; private set; } = [];
+
+		[Inject]
+		public void Construct(InjectionDependency a, InjectionDependency b, InjectionDependency c, InjectionDependency d, InjectionDependency e)
+		{
+			Arguments = [a, b, c, d, e];
+		}
 	}
 
 	private partial class Base : Node2D

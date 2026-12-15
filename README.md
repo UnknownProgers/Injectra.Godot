@@ -449,10 +449,10 @@ The editor build used compiler optimizations with tiered compilation disabled.
 
 | Operation | Time | Managed allocation per operation |
 | --- | ---: | ---: |
-| Generated injection, reused injector | 46 ns | 0 B |
-| Reflection injection, reused injector | 67 ns | 48 B |
+| Generated injection, reused injector | 45 ns | 0 B |
+| Reflection injection, reused injector | 52 ns | 0 B |
 | Generated injection, new injector | 50 ns | 24 B |
-| Reflection injection, new injector | 71 ns | 72 B |
+| Reflection injection, new injector | 57 ns | 24 B |
 | Instantiate a single-node PackedScene | 1.48 µs | 328 B |
 | Instantiate through SceneFactory and inject the root | 1.56 µs | 328 B |
 | Create and prepare a child scope with four user registrations | 2.52 µs | 3,816 B |

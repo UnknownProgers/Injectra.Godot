@@ -48,7 +48,9 @@ internal sealed class MethodInjector
 		var methods = Plans.GetOrAdd(type, Prepare, target);
 		foreach (var injection in methods)
 		{
-			var arguments = new object[injection.Dependencies.Length];
+			var count = injection.Dependencies.Length;
+			ArgumentBuffer buffer = default;
+			Span<object?> arguments = count <= BufferSize ? buffer[..count] : new object?[count];
 			for (var i = 0; i < arguments.Length; i++)
 			{
 				try
@@ -64,12 +66,12 @@ internal sealed class MethodInjector
 
 			try
 			{
-				injection.Method.Invoke(target, arguments);
+				injection.Invoker.Invoke(target, arguments);
 			}
-			catch (TargetInvocationException error)
+			catch (Exception error)
 			{
 				throw InjectionException.InvocationFailed(target, injection.Method.DeclaringType!, injection.Method.Name,
-					error.InnerException ?? error);
+					error);
 			}
 		}
 	}
@@ -158,5 +160,16 @@ internal sealed class MethodInjector
 		}
 	}
 
-	private sealed record InjectionMethod(MethodInfo Method, Type[] Dependencies);
+	private const int BufferSize = 4;
+
+	[InlineArray(BufferSize)]
+	private struct ArgumentBuffer
+	{
+		private object? _element0;
+	}
+
+	private sealed record InjectionMethod(MethodInfo Method, Type[] Dependencies)
+	{
+		internal MethodInvoker Invoker { get; } = MethodInvoker.Create(Method);
+	}
 }

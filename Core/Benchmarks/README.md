@@ -4,6 +4,20 @@ Short microbenchmarks running on the Godot main thread with real nodes, the actu
 `MethodInjector`, generated injection code and an Injectra container.
 No runtime injector changes or simulated Godot types are required.
 
+## Reflection arguments on .NET 10 — 2026-12-15
+
+Each plan now caches a `MethodInvoker`. Calls with up to four arguments use a
+local inline buffer. Longer signatures still allocate an array per call.
+The benchmark passes three singleton references. Results are medians of three
+runs with the same setup as the shared-plan measurements below.
+
+| Injection | Before (ns/op) | After (ns/op) | Before (B/op) | After (B/op) |
+| --- | ---: | ---: | ---: | ---: |
+| Generated / warm | 46.09 | 45.14 | 0 | 0 |
+| Reflection / warm | 67.38 | 51.90 | 48 | 0 |
+| Generated / cold | 49.58 | 49.68 | 24 | 24 |
+| Reflection / cold | 70.98 | 57.38 | 72 | 24 |
+
 ## Shared reflection plans on .NET 10 — 2026-12-15
 
 Medians from three runs before and after the change, using the setup below.
