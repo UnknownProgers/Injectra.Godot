@@ -17,6 +17,7 @@ internal static class ScopeTests
 		InvalidConfigurationIsRejected();
 		FactoryPreparesScopeBeforeAddingIt(parent);
 		FactoryCanCreateScopeUnderAnotherScope();
+		FailedSiblingInjectionClosesPreparedScope(parent);
 		DemoSceneTests.Run(parent);
 
 		InjectionNode.Created.Clear();
@@ -186,6 +187,37 @@ internal static class ScopeTests
 
 		Check(childScope.Injections == 1, "Creating a scope under another scope must inject it once.");
 		parentScope.Free();
+	}
+
+	private static void FailedSiblingInjectionClosesPreparedScope(Node parent)
+	{
+		using var installer = new ScopeInstallerProbe();
+		var service = new OwnedService();
+		installer.ConfigureRegistrations = builder => builder.Register<OwnedService>(_ => service, Lifetime.Singleton).NonLazy();
+		var source = new Node();
+		var branch = new ScopeProbe { Installers = [installer] };
+		var failing = new InjectionNode { Name = "Failing", FailInjection = true };
+		source.AddChild(branch);
+		branch.Owner = source;
+		source.AddChild(failing);
+		failing.Owner = source;
+		using var scene = new PackedScene();
+		Check(scene.Pack(source) == Error.Ok, "Packing the partial injection scene failed.");
+		source.Free();
+
+		var dependency = new InjectionDependency();
+		var host = new ScopeProbe { ConfigureRegistrations = builder => builder.RegisterInstance(dependency) };
+		parent.AddChild(host);
+		var factory = host.Container.Resolve<SceneFactory>();
+		var before = host.GetChildCount();
+		Throws<InjectionException>(() => factory.Instantiate<Node>(scene, host, SceneInjection.Tree));
+
+		Check(dependency.Events.Count == 1 && dependency.Events[0] == "Failing:Inject", "The sibling must fail before entering the tree.");
+		Check(host.GetChildCount() == before, "The failed scene must not be attached.");
+		Check(host.Container.GetDiagnostics().Children.Count == 0, "The prepared branch must detach from its parent container.");
+		Check(service.Disposals == 1, "The prepared scope must dispose its owned singleton.");
+		host.Free();
+		Check(service.Disposals == 1, "Closing the host must not repeat disposal.");
 	}
 
 	private static PackedScene CreateScopeScene(ScopeInstallerProbe installer)
