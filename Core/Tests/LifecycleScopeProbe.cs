@@ -52,13 +52,18 @@ public partial class LifecycleScopeProbe : InjectraScope, IInitializable, IFrame
 	{
 		State.PhysicsFrames++;
 		State.LastPhysicsDelta = deltaTime;
+		State.OnPhysics?.Invoke();
 	}
 
 	public override void _Ready() => State.Ready = true;
 
 	private sealed class OwnedProbe(LifecycleProbeState state) : IDisposable
 	{
-		public void Dispose() => state.Disposals++;
+		public void Dispose()
+		{
+			state.Disposals++;
+			state.OnDispose?.Invoke();
+		}
 	}
 }
 public sealed class LifecycleProbeState
@@ -74,4 +79,6 @@ public sealed class LifecycleProbeState
 	public double LastPhysicsDelta { get; set; }
 	public int Disposals { get; set; }
 	public Action? OnFrame { get; set; }
+	public Action? OnPhysics { get; set; }
+	public Action? OnDispose { get; set; }
 }

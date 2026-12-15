@@ -100,6 +100,7 @@ internal static class GodotLifecycleTests
 		root.Free();
 		Check(child.State.Disposals == 1, "Scene shutdown must dispose child services.");
 		await QueueFreeDuringFrameClosesBranch(parent);
+		RemoveBranchDuringPhysics(parent, project);
 		GD.Print("PASS: Godot frame/physics lifecycle, prepare-before-initialize, child creation during Tick and shutdown.");
 	}
 
@@ -122,6 +123,33 @@ internal static class GodotLifecycleTests
 		var childFrames = childState.Frames;
 		await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 		Check(levelState.Frames == 1 && childState.Frames == childFrames, "Freed scopes must stop receiving frame callbacks.");
+	}
+
+	private static void RemoveBranchDuringPhysics(Node parent, InjectraProjectScope project)
+	{
+		var level = new LifecycleScopeProbe();
+		var child = new LifecycleScopeProbe();
+		var sibling = new LifecycleScopeProbe();
+		parent.AddChild(level);
+		level.AddChild(child);
+		parent.AddChild(sibling);
+
+		var levelState = level.State;
+		var childState = child.State;
+		var childDisposedFirst = false;
+		levelState.OnDispose = () => childDisposedFirst = childState.Disposals == 1;
+		levelState.OnPhysics = () => parent.RemoveChild(level);
+		project._PhysicsProcess(0.02);
+		Check(childDisposedFirst && levelState.Disposals == 1, "Removing a level must dispose child services before level services.");
+
+		var childTicks = childState.PhysicsFrames;
+		project._PhysicsProcess(0.02);
+		Check(levelState.PhysicsFrames == 1 && childState.PhysicsFrames == childTicks, "Removed scopes must stop receiving physics ticks.");
+		Check(sibling.State.PhysicsFrames == 2, "Removing a branch must not interrupt sibling ticks.");
+
+		level.Free();
+		Check(levelState.Disposals == 1 && childState.Disposals == 1, "Freeing the detached branch must not repeat disposal.");
+		sibling.Free();
 	}
 
 	private static void Check(bool condition, string message)
