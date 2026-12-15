@@ -99,7 +99,29 @@ internal static class GodotLifecycleTests
 		project._Process(0.1);
 		root.Free();
 		Check(child.State.Disposals == 1, "Scene shutdown must dispose child services.");
+		await QueueFreeDuringFrameClosesBranch(parent);
 		GD.Print("PASS: Godot frame/physics lifecycle, prepare-before-initialize, child creation during Tick and shutdown.");
+	}
+
+	private static async Task QueueFreeDuringFrameClosesBranch(Node parent)
+	{
+		var level = new LifecycleScopeProbe();
+		var child = new LifecycleScopeProbe();
+		parent.AddChild(level);
+		level.AddChild(child);
+		var levelState = level.State;
+		var childState = child.State;
+		levelState.OnFrame = level.QueueFree;
+
+		var tree = parent.GetTree();
+		await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		Check(!GodotObject.IsInstanceValid(level) && !GodotObject.IsInstanceValid(child), "QueueFree must release the whole branch.");
+		Check(levelState.Disposals == 1 && childState.Disposals == 1, "Each scope must dispose its owned services once.");
+
+		var childFrames = childState.Frames;
+		await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		Check(levelState.Frames == 1 && childState.Frames == childFrames, "Freed scopes must stop receiving frame callbacks.");
 	}
 
 	private static void Check(bool condition, string message)
