@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using Godot;
 using Godot.Collections;
 using Injectra.Lifecycle;
@@ -169,7 +168,8 @@ public partial class InjectraScope : Node
 
 		builder.Register<SceneFactory>(resolver =>
 		{
-			var parentFactory = parentContainer?.ResolveAll<SceneFactory>().SingleOrDefault();
+			SceneFactory? parentFactory = null;
+			parentContainer?.TryResolve<SceneFactory>(out parentFactory);
 			return new SceneFactory(resolver, scenes, parentFactory);
 		}, Lifetime.Singleton);
 	}

@@ -81,9 +81,8 @@ public partial class DemoController : VBoxContainer
 		var row = Row(parent.Row, $"{scope.Name} · {description}", "", $"Child of {parent.Scope.Name}", SceneColor);
 		row.SetMetadata(0, id);
 		var inherited = ReferenceEquals(scope.Session, parent.Session);
-		var state = scope.Container.ResolveAll<DemoChildState>().SingleOrDefault();
 		TreeItem? stateRow = null;
-		if (state is not null)
+		if (scope.Container.TryResolve<DemoChildState>(out var state))
 			stateRow = Row(row, "DemoChildState", state.Id, mode == 1 ? "Local · DemoChildInstaller" : $"Inherited from {parent.Scope.Name}", SceneColor);
 		var source = inherited ? $"Inherited from {parent.Scope.Name}" : "Local override · DemoInstaller";
 		var sessionRow = Row(row, "DemoSession", scope.Session.Id, source, inherited ? ProjectColor : SceneColor);
