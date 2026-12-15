@@ -8,7 +8,7 @@ A lightweight C# runtime dependency injection addon for Godot, built on [Injectr
 2. Add the container and method generator packages to your game, then build:
 
    ```sh
-   dotnet add MyGame.csproj package Injectra --version 0.9.0-alpha.1
+   dotnet add MyGame.csproj package Injectra --version 0.9.1-alpha.1
    dotnet add MyGame.csproj package Injectra.Godot.Generation --version 0.9.9-alpha.1
    dotnet build MyGame.csproj
    ```
@@ -28,12 +28,22 @@ The runtime DI features do not require editor plugin activation. These sources c
 - Receive dependencies through public instance synchronous `void` methods marked `[Inject]`.
 - Receive `SceneFactory` through injection; it creates and injects scenes before `AddChild()`.
 - Each scene scope inherits registrations, allows local overrides, and has its own factory.
-- The project Autoload drives one lifecycle manager. Expose `IInitializable`, `IFrameTickable` (from `Injectra.Lifecycle`), and
+- With Lifecycle enabled, the project Autoload drives one manager. Expose `IInitializable`, `IFrameTickable` (from `Injectra.Lifecycle`), and
   `IPhysicsTickable` (from `Injectra.Godot`) to enable callbacks.
 
 Factory injection happens before `_EnterTree()` and `_Ready()`. Godot-loaded scopes prepare in their own `_EnterTree()`, before
 selected descendants' callbacks. Closing a scene scope disposes local owned services and preserves project services.
-The shared order is build, method injection, initialization, then ticks. Scopes created during a tick initialize after that traversal
+
+Open **Lifecycle** on the project Autoload. All settings default to on.
+
+- Turn off **Enabled** for injection and disposal without lifecycle management.
+- Turn off **Auto Initialize** to call `Initialize()` on the resolved `InjectraLifecycle` yourself.
+- Turn off **Auto Tick** to call `Tick(delta)` from your own game loop.
+- Turn off **Auto Physics Tick** to call `Dispatch<IPhysicsTickable, double>(delta)` yourself.
+
+Automatic phases wait for successful initialization. Disable each phase you drive manually to avoid duplicate calls.
+
+With lifecycle enabled, the order is build, method injection, initialization, then ticks. Scopes created during a tick initialize after that traversal
 finishes.
 `Initialize()` does not guarantee SceneTree readiness. Lifecycle participants must be singleton or instance registrations.
 

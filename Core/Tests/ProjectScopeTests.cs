@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Injectra.Godot.Demo;
+using Injectra.Lifecycle;
 
 namespace Injectra.Godot.Tests;
 
@@ -54,6 +55,12 @@ internal static class ProjectScopeTests
 		Check(standalone.PreparedContainer is null, "A scope without the project Autoload must never build a root.");
 		standalone.Free();
 
+		DisabledLifecycle();
+		ManualLifecycle();
+		DispatchSettings(autoTick: true, autoPhysics: false);
+		DispatchSettings(autoTick: false, autoPhysics: true);
+		DispatchSettings(autoTick: false, autoPhysics: false);
+		FailedManualInitialization();
 		FailureAndShutdown();
 		GD.Print("PASS: Autoload project lifetime, scene replacement, ancestor overrides, factory context, duplicate rejection and project cleanup.");
 	}
@@ -94,6 +101,83 @@ internal static class ProjectScopeTests
 		instance.Free();
 		sourceScope.Free();
 		placementScope.Free();
+	}
+
+	private static void DisabledLifecycle()
+	{
+		var project = new ProjectScopeProbe { Enabled = false };
+		project.Prepare();
+		var level = new LifecycleScopeProbe();
+		level.Prepare();
+		Check(!level.Container.IsRegistered<InjectraLifecycle>(), "Disabled mode must omit the lifecycle manager.");
+		project._Ready();
+		Check(!project.IsProcessing() && !project.IsPhysicsProcessing(), "Disabled lifecycle must disable both Godot callbacks.");
+		project._Process(0.1);
+		project._PhysicsProcess(0.1);
+		Check(level.State.Injected && level.State.Initializations == 0, "Disabled mode must preserve injection without initialization.");
+		level.Free();
+		project.Free();
+		Check(level.State.Disposals == 1, "Disposal must work without lifecycle.");
+	}
+
+	private static void ManualLifecycle()
+	{
+		var project = new ProjectScopeProbe { AutoInitialize = false };
+		project.Prepare();
+		var level = new LifecycleScopeProbe();
+		level.Prepare();
+		project._Process(0.1);
+		project._PhysicsProcess(0.1);
+		Check(level.State.Injected && level.State.Initializations == 0, "Manual mode must wait after injection.");
+		Check(level.State.Frames == 0 && level.State.PhysicsFrames == 0, "No phase may run before manual initialization.");
+
+		project.Container.Resolve<InjectraLifecycle>().Initialize();
+		var late = new LifecycleScopeProbe();
+		late.Prepare();
+		Check(level.State.Initializations == 1 && late.State.Initializations == 1, "Each branch must initialize once.");
+		project._Process(0.1);
+		project._PhysicsProcess(0.1);
+		Check(level.State.Frames == 1 && late.State.PhysicsFrames == 1, "Manual startup must enable both phases.");
+		late.Free();
+		level.Free();
+		project.Free();
+	}
+
+	private static void DispatchSettings(bool autoTick, bool autoPhysics)
+	{
+		var project = new ProjectScopeProbe { AutoTick = autoTick, AutoPhysicsTick = autoPhysics };
+		project.Prepare();
+		var level = new LifecycleScopeProbe();
+		level.Prepare();
+		var lifecycle = project.Container.Resolve<InjectraLifecycle>();
+		Check(lifecycle.IsInitialized, "Automatic initialization must be independent of dispatch settings.");
+		project._Ready();
+		Check(project.IsProcessing() == autoTick && project.IsPhysicsProcessing() == autoPhysics,
+			"Godot callbacks must match the settings.");
+
+		project._Process(0.1);
+		project._PhysicsProcess(0.1);
+		if (!autoTick)
+			lifecycle.Tick(0.1);
+		if (!autoPhysics)
+			lifecycle.Dispatch<IPhysicsTickable, double>(0.1);
+		Check(level.State.Frames == 1 && level.State.PhysicsFrames == 1, "Manual and automatic phases must each run exactly once.");
+		level.Free();
+		project.Free();
+	}
+
+	private static void FailedManualInitialization()
+	{
+		var project = new ProjectScopeProbe { AutoInitialize = false };
+		project.Prepare();
+		var level = new LifecycleScopeProbe { FailInitialization = true };
+		level.Prepare();
+		Throws<InvalidOperationException>(project.Container.Resolve<InjectraLifecycle>().Initialize);
+		project._Process(0.1);
+		project._PhysicsProcess(0.1);
+		Check(level.State.Frames == 0 && level.State.PhysicsFrames == 0, "Failed startup must leave dispatch disabled.");
+		level.Free();
+		project.Free();
 	}
 
 	private static void FailureAndShutdown()

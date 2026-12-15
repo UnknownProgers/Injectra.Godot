@@ -21,7 +21,6 @@ public partial class InjectraScope : Node
 {
 	private Container? _container;
 	private bool _closed;
-	private InjectraLifecycle? _lifecycle;
 	internal Container? PreparedContainer => _container;
 
 	/// <summary>Installers executed in array order before the container is built.</summary>
@@ -48,14 +47,6 @@ public partial class InjectraScope : Node
 	/// <exception cref="AggregateException">Both injection and container cleanup fail.</exception>
 	/// <remarks>Installer and service creation exceptions propagate. Overrides must call the base method first.</remarks>
 	public override void _EnterTree() => Prepare();
-
-	/// <summary>Dispatches frame participants through the root scope's lifecycle.</summary>
-	/// <remarks>Child scopes do not dispatch again. Participant exceptions propagate. Overrides must call the base method.</remarks>
-	public override void _Process(double delta) => _lifecycle?.Tick(delta);
-
-	/// <summary>Dispatches physics participants through the root scope's lifecycle.</summary>
-	/// <remarks>Participant exceptions propagate. Overrides must call the base method.</remarks>
-	public override void _PhysicsProcess(double delta) => _lifecycle?.Dispatch<IPhysicsTickable, double>(delta);
 
 	/// <summary>Closes the container after descendants leave the tree.</summary>
 	/// <remarks>Exceptions from service disposal propagate. Overrides must call the base method.</remarks>
@@ -104,10 +95,11 @@ public partial class InjectraScope : Node
 				project.Activate();
 				var builder = new ContainerBuilder();
 				Install(builder, null);
-				builder.UseLifecycle(ConfigureLifecycle);
+				if (project.Enabled)
+					builder.UseLifecycle(ConfigureLifecycle);
+
 				_container = builder.Build(InjectNodes);
-				_lifecycle = _container.Resolve<InjectraLifecycle>();
-				_lifecycle.Initialize();
+				project.PrepareLifecycle();
 			}
 			else
 			{
@@ -185,7 +177,6 @@ public partial class InjectraScope : Node
 	private void Close()
 	{
 		_closed = true;
-		_lifecycle = null;
 		if (this is InjectraProjectScope project)
 			project.Deactivate();
 

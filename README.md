@@ -41,7 +41,7 @@ For these tests, launch Godot with `DOTNET_ROOT` pointing to an isolated .NET 10
 
 ```xml
 <ItemGroup>
-	<PackageReference Include="Injectra" Version="0.9.0-alpha.1" />
+	<PackageReference Include="Injectra" Version="0.9.1-alpha.1" />
 	<PackageReference Include="Injectra.Godot.Generation" Version="0.9.9-alpha.1" PrivateAssets="all"/>
 </ItemGroup>
 ```
@@ -58,7 +58,7 @@ Use the generator version matching your addon release. `Injectra` supplies the c
 The addon itself is distributed as source files in the ZIP. Both generators are connected automatically by NuGet.
 
 You do not need to copy DLLs, create a `MethodInjector`, or enable an editor plugin to use DI.
-Enable **Injectra Diagnostics** only if you want the debugger panel described below.
+Enable **Injectra Diagnostics** for the debugger panel.
 
 ## Your first scene
 
@@ -130,6 +130,9 @@ The addon does not search parents or siblings for injection targets.
 The singleton is created when first requested. Closing this scope disposes its owned services, including `GameSession`.
 
 ## When does injection happen?
+
+These examples use the default [lifecycle settings](#service-lifecycle).
+Delaying or disabling initialization leaves injection timing unchanged.
 
 For a scene opened by Godot:
 
@@ -276,8 +279,49 @@ Automatic resource injection is not currently exposed by the scope API.
 
 ## Service lifecycle
 
-The project Autoload enables one `InjectraLifecycle` for its entire container hierarchy.
-Child scopes join it automatically. Register the lifecycle interfaces explicitly:
+Select the `InjectraProjectScope` node in your Autoload scene and open **Lifecycle** in the inspector.
+Set these options before starting the game. All four default to on and apply to the entire hierarchy.
+
+| Setting | What happens when you turn it off |
+| --- | --- |
+| **Enabled** | Skip the manager and all lifecycle callbacks. Injection and disposal still work. |
+| **Auto Initialize** | Prepare participants and wait for your call to `Initialize()`. |
+| **Auto Tick** | Your game loop controls frame updates. |
+| **Auto Physics Tick** | Your game loop controls physics updates. |
+
+For example, to wait for saved data, turn off **Auto Initialize**. After loading, call
+`lifecycle.Initialize()` once on the main thread. Automatic callbacks wait until `lifecycle.IsInitialized`
+is true. Scopes created after initialization join automatically.
+
+To control the order of updates yourself, leave **Enabled** on and turn off the other three options.
+This example assumes the Autoload is named `ProjectScope`.
+
+```csharp
+using Godot;
+using Injectra.Godot;
+using Injectra.Lifecycle;
+
+public partial class GameLoop : Node
+{
+	private InjectraLifecycle _lifecycle = null!;
+
+	public override void _Ready()
+	{
+		var project = GetNode<InjectraProjectScope>("/root/ProjectScope");
+		_lifecycle = project.Container.Resolve<InjectraLifecycle>();
+		_lifecycle.Initialize();
+	}
+
+	public override void _Process(double delta) => _lifecycle.Tick(delta);
+
+	public override void _PhysicsProcess(double delta) =>
+		_lifecycle.Dispatch<IPhysicsTickable, double>(delta);
+}
+```
+
+You can also drive just one phase manually. Turn off its automatic callback to avoid running it twice.
+
+With lifecycle enabled, register the participant interfaces explicitly:
 
 ```csharp
 using Injectra;
@@ -297,20 +341,20 @@ public sealed class Simulation : IInitializable, IFrameTickable, IPhysicsTickabl
 
 | Interface | When it runs |
 |---|---|
-| `Injectra.Lifecycle.IInitializable` | Once, after branch preparation |
-| `Injectra.Lifecycle.IFrameTickable` | Root scope `_Process(delta)` |
-| `Injectra.Godot.IPhysicsTickable` | Root scope `_PhysicsProcess(delta)` |
+| `Injectra.Lifecycle.IInitializable` | Once, when both startup and branch preparation allow it |
+| `Injectra.Lifecycle.IFrameTickable` | Project `_Process(delta)` or manual `Tick` |
+| `Injectra.Godot.IPhysicsTickable` | Project `_PhysicsProcess(delta)` or manual `Dispatch` |
 
 Implementing an interface alone does not register it. Expose it using `.As<T>()` or `.AsImplementedInterfaces()`.
 Participants must be singleton or instance registrations; transient participants are rejected.
 Do not rely on the order of different services within a phase.
 
-The root's processing and pause mode control dispatch. Individual participant nodes' processing flags do not filter these callbacks.
+The root's processing and pause mode control automatic dispatch. Individual participant nodes' processing flags do not filter these callbacks.
 A child created during a tick joins after the current traversal. Closing it removes its participants.
 Keep the project Autoload alive for the lifetime of the game. Use `QueueFree()` to close a level from a callback.
 
 To add phases, override `ConfigureLifecycle` on the root and call the base method to keep physics dispatch.
-Do not call `UseLifecycle()` in installers; the addon enables it on the root.
+Do not call `UseLifecycle()` in installers; the project scope handles registration.
 When overriding scope callbacks, call the base implementation so preparation, dispatch and cleanup still happen.
 
 ## Register from code
