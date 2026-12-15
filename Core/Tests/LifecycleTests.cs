@@ -26,9 +26,9 @@ public partial class LifecycleTests : Node
 			ScopeTests.Run(this);
 			SceneRegistryTests.Run(this);
 			DiagnosticsTests.Run(this);
-			ProjectScopeTests.Run(this);
-			DiagnosticsTests.RunIndependentRoots(this);
+			DiagnosticsTests.RunCrossPlacedScopes(this);
 			await GodotLifecycleTests.Run(this);
+			ProjectScopeTests.Run(this);
 			GD.Print("PASS: 3 Godot lifecycle tests, .NET 10, Injectra integration.");
 			GetTree().Quit();
 		}

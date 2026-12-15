@@ -12,8 +12,8 @@ namespace Injectra.Godot;
 /// <remarks>
 /// Preparation runs in this node's EnterTree callback, before descendant EnterTree and Ready callbacks.
 /// Leaving the tree permanently closes the scope. A closed scope cannot be reused.
-/// Inherits the nearest ancestor scope, then the active project scope, or builds an independent root.
-/// Factory-created scopes use the factory's container as their explicit parent. A root scope drives one lifecycle for the hierarchy.
+/// Requires an InjectraProjectScope Autoload. Ordinary scopes inherit the nearest scope or the project container.
+/// Factory-created scopes use the factory's container as their explicit parent. The project scope drives one lifecycle for the hierarchy.
 /// </remarks>
 [GlobalClass]
 [Icon("res://addons/injectra/icons/scope.svg")]
@@ -23,8 +23,6 @@ public partial class InjectraScope : Node
 	private bool _closed;
 	private InjectraLifecycle? _lifecycle;
 	internal Container? PreparedContainer => _container;
-	internal InjectraScope? DiagnosticsRootScope { get; private set; }
-	internal Container? DiagnosticsRoot => _lifecycle is null ? null : _container;
 
 	/// <summary>Installers executed in array order before the container is built.</summary>
 	[Export]
@@ -100,29 +98,27 @@ public partial class InjectraScope : Node
 					if (ancestor is InjectraScope)
 						throw new InvalidOperationException("A project scope cannot be nested inside another scope.");
 
-				project.Activate();
-				parentContainer = null;
-			}
-			else
-			{
-				parentContainer ??= FindParentContainer(parent ?? GetParent());
-			}
+				if (parentContainer is not null)
+					throw new InvalidOperationException("A project scope cannot be created through another container.");
 
-			if (parentContainer is not null)
-			{
-				// Scope instances are already registered; retain the actual DI root, not the node placement root.
-				DiagnosticsRootScope = parentContainer.ResolveAll<InjectraScope>().SingleOrDefault()?.DiagnosticsRootScope;
-				_container = parentContainer.CreateChild(builder => Install(builder, parentContainer), InjectNodes);
-			}
-			else
-			{
-				DiagnosticsRootScope = this;
+				project.Activate();
 				var builder = new ContainerBuilder();
 				Install(builder, null);
 				builder.UseLifecycle(ConfigureLifecycle);
 				_container = builder.Build(InjectNodes);
 				_lifecycle = _container.Resolve<InjectraLifecycle>();
 				_lifecycle.Initialize();
+			}
+			else
+			{
+				var active = InjectraProjectScope.Active
+					?? throw new InvalidOperationException("Add an InjectraProjectScope scene as an Autoload before any dependent scopes.");
+				if (parentContainer is null)
+					parentContainer = FindParentContainer(parent ?? GetParent(), active);
+				else if (!parentContainer.TryResolve<InjectraProjectScope>(out var projectScope) || !ReferenceEquals(projectScope, active))
+					throw new InvalidOperationException("The parent container must belong to the active InjectraProjectScope.");
+
+				_container = parentContainer.CreateChild(builder => Install(builder, parentContainer), InjectNodes);
 			}
 		}
 		catch (Exception setupError)
@@ -149,7 +145,7 @@ public partial class InjectraScope : Node
 			injector.Inject(this);
 	}
 
-	private Container? FindParentContainer(Node? parent)
+	private static Container FindParentContainer(Node? parent, InjectraProjectScope project)
 	{
 		for (var ancestor = parent; ancestor is not null; ancestor = ancestor.GetParent())
 			if (ancestor is InjectraScope scope)
@@ -157,7 +153,7 @@ public partial class InjectraScope : Node
 				return scope.Container;
 			}
 
-		return InjectraProjectScope.Active?.Container;
+		return project.Container;
 	}
 
 	private void Install(ContainerBuilder builder, Container? parentContainer)
@@ -190,7 +186,6 @@ public partial class InjectraScope : Node
 	{
 		_closed = true;
 		_lifecycle = null;
-		DiagnosticsRootScope = null;
 		if (this is InjectraProjectScope project)
 			project.Deactivate();
 

@@ -13,6 +13,9 @@ A lightweight C# runtime dependency injection addon for Godot, built on [Injectr
    dotnet build MyGame.csproj
    ```
 
+3. Save a scene with an `InjectraProjectScope` root. Add it under **Project Settings → Globals → Autoload**
+   before dependent Autoloads. This is required even if you have no project-wide services.
+
 Tested with Godot 4.6.1 .NET, .NET 10 and C# 14. Your game must target .NET 10.
 Use the generator version matching the addon release; no manual analyzer or DLL references are needed.
 
@@ -24,10 +27,8 @@ The runtime DI features do not require editor plugin activation. These sources c
 - Select `Tree` to inject children; the default `Root` injects only the scope node itself.
 - Receive dependencies through public instance synchronous `void` methods marked `[Inject]`.
 - Receive `SceneFactory` through injection; it creates and injects scenes before `AddChild()`.
-- Add an `InjectraProjectScope` scene as an Autoload for persistent services. Place it before dependent Autoloads.
-- Child scopes inherit registrations, allow local overrides, and have their own factory. Without a project scope, a scene can run
-  independently.
-- Root scopes automatically drive one lifecycle manager. Expose `IInitializable`, `IFrameTickable` (from `Injectra.Lifecycle`), and
+- Each scene scope inherits registrations, allows local overrides, and has its own factory.
+- The project Autoload drives one lifecycle manager. Expose `IInitializable`, `IFrameTickable` (from `Injectra.Lifecycle`), and
   `IPhysicsTickable` (from `Injectra.Godot`) to enable callbacks.
 
 Factory injection happens before `_EnterTree()` and `_Ready()`. Godot-loaded scopes prepare in their own `_EnterTree()`, before

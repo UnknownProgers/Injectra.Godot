@@ -47,24 +47,18 @@ public partial class DiagnosticsBridge : Node
 
 	internal static VariantArray CaptureTree(Node sceneRoot)
 	{
-		var roots = new List<(string Name, Container Container)>();
-		var paths = new Dictionary<Container, Dictionary<int, string>>();
+		var project = InjectraProjectScope.Active;
+		if (project?.PreparedContainer is not { } root || !project.IsInsideTree())
+			return DiagnosticsData.Capture([]);
+
+		var paths = new Dictionary<int, string>();
 		CollectScopes(sceneRoot);
-		return DiagnosticsData.Capture(roots, paths);
+		return DiagnosticsData.Capture([(project.GetPath().ToString(), root)], paths);
 
 		void CollectScopes(Node node)
 		{
-			if (node is InjectraScope { PreparedContainer: { } container } scope
-			    && scope.DiagnosticsRootScope?.PreparedContainer is { } rootContainer)
-			{
-				if (!paths.TryGetValue(rootContainer, out var rootPaths))
-					paths.Add(rootContainer, rootPaths = []);
-
-				// IDs are capture-local, so each independent DI root has its own path table.
-				rootPaths.Add(container.GetDiagnostics().Id, scope.GetPath().ToString());
-				if (scope.DiagnosticsRoot is not null)
-					roots.Add((scope.GetPath().ToString(), container));
-			}
+			if (node is InjectraScope { PreparedContainer: { } container })
+				paths.Add(container.GetDiagnostics().Id, node.GetPath().ToString());
 
 			foreach (var child in node.GetChildren(includeInternal: true))
 				CollectScopes(child);

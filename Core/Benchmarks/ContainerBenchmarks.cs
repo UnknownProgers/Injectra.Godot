@@ -15,8 +15,6 @@ public partial class ContainerBenchmarks : Node
 	{
 		try
 		{
-			// Run an independent root, without the demo project's registrations or lifecycle.
-			GetNodeOrNull<Node>("/root/ProjectScope")?.Free();
 			Run();
 			GetTree().Quit();
 		}
@@ -58,7 +56,7 @@ public partial class ContainerBenchmarks : Node
 			}
 
 			GD.Print($"Runtime: {RuntimeInformation.FrameworkDescription}; Godot: {Engine.GetVersionInfo()["string"]}; {RuntimeInformation.ProcessArchitecture}");
-			GD.Print("7 samples; median; main thread. Scope includes node creation, addon registrations and lifecycle setup. Cleanup excluded.");
+			GD.Print("7 samples; median; main thread. Child scope: node, registrations and lifecycle attachment. Cleanup excluded.");
 			GD.Print("| Case | ns/op | Managed B/op | Min ns | Max ns |");
 			GD.Print("|---|---:|---:|---:|---:|");
 			if (selected == "preparation")

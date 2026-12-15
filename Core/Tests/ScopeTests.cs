@@ -162,8 +162,7 @@ internal static class ScopeTests
 	{
 		using var installer = new ScopeInstallerProbe();
 		using var scene = CreateScopeScene(installer);
-		using var factoryContainer = new ContainerBuilder().Build();
-		var factory = new SceneFactory(factoryContainer);
+		var factory = InjectraProjectScope.Active!.Container.Resolve<SceneFactory>();
 
 		var scope = factory.Instantiate<ScopeProbe>(scene, parent);
 
@@ -177,9 +176,11 @@ internal static class ScopeTests
 	{
 		using var installer = new ScopeInstallerProbe();
 		using var scene = CreateScopeScene(installer);
-		using var factoryContainer = new ContainerBuilder().Build();
-		var factory = new SceneFactory(factoryContainer);
+		var factory = InjectraProjectScope.Active!.Container.Resolve<SceneFactory>();
 		var parentScope = new InjectraScope();
+
+		using var unrelated = new ContainerBuilder().Build();
+		Throws<InvalidOperationException>(() => new SceneFactory(unrelated).Instantiate<ScopeProbe>(scene, parentScope));
 
 		var childScope = factory.Instantiate<ScopeProbe>(scene, parentScope);
 

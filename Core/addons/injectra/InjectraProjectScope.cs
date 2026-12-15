@@ -13,6 +13,15 @@ public partial class InjectraProjectScope : InjectraScope
 {
 	internal static InjectraProjectScope? Active { get; private set; }
 
+	/// <summary>Starts the project container from its configured Autoload entry.</summary>
+	public override void _EnterTree()
+	{
+		if (GetParent() != GetTree().Root || !ProjectSettings.HasSetting($"autoload/{Name}"))
+			throw new InvalidOperationException("Register the InjectraProjectScope scene in Project Settings > Globals > Autoload.");
+
+		base._EnterTree();
+	}
+
 	internal void Activate()
 	{
 		if (Active is not null && !ReferenceEquals(Active, this))

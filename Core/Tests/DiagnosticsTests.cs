@@ -17,11 +17,11 @@ internal static class DiagnosticsTests
 		GD.Print("PASS: editor diagnostics payload, read-only capture, tree rendering and session cleanup.");
 	}
 
-	internal static void RunIndependentRoots(Node parent)
+	internal static void RunCrossPlacedScopes(Node parent)
 	{
-		Check(InjectraProjectScope.Active is null, "This scenario requires independent roots, without an Autoload project scope.");
-		var source = new InjectraScope { Name = "SourceRoot" };
-		var placement = new InjectraScope { Name = "PlacementRoot" };
+		Check(InjectraProjectScope.Active is not null, "The project Autoload must be active.");
+		var source = new InjectraScope { Name = "SourceScope" };
+		var placement = new InjectraScope { Name = "PlacementScope" };
 		parent.AddChild(source);
 		parent.AddChild(placement);
 		using var scene = new PackedScene();
@@ -36,12 +36,12 @@ internal static class DiagnosticsTests
 		var ownerRow = rows[childRow[0].AsInt32()].AsGodotArray();
 
 		Check(ownerRow[5].AsString().Contains($"Scope path: {source.GetPath()}\n"),
-			"A child must belong to its DI root's path table, even when placed under another independent root node.");
+			"The factory scope must remain the DI parent across branches.");
 		Check(!ownerRow[5].AsString().Contains($"Scope path: {placement.GetPath()}\n"),
-			"Capture-local container IDs must not mix independent roots.");
+			"The placement scope must not replace the DI parent.");
 		source.Free();
 		placement.Free();
-		GD.Print("PASS: independent diagnostics roots and cross-placed scope paths.");
+		GD.Print("PASS: cross-placed scope paths under one project root.");
 	}
 
 	private static void CaptureIsReadOnlyAndIncludesSiblingContainers()

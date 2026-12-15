@@ -9,11 +9,13 @@ internal static class GodotLifecycleTests
 {
 	public static async Task Run(Node parent)
 	{
+		var project = InjectraProjectScope.Active!;
 		var root = new LifecycleScopeProbe();
 		parent.AddChild(root);
 		Check(root.State.Initializations == 1 && root.State.Injected && !root.State.ReadyAtInitialization,
-			"Root initialization must follow injection and must not require Ready.");
-		var manager = root.Container.Resolve<InjectraLifecycle>();
+			"Scene initialization must follow injection and must not require Ready.");
+		var manager = project.Container.Resolve<InjectraLifecycle>();
+		Check(ReferenceEquals(manager, root.Container.Resolve<InjectraLifecycle>()), "Scene scopes must share the project manager.");
 		var source = new LifecycleScopeProbe();
 		using var scene = new PackedScene();
 		Check(scene.Pack(source) == Error.Ok, "Packing a lifecycle scope scene failed.");
@@ -27,8 +29,8 @@ internal static class GodotLifecycleTests
 		Check(child.State.Initializations == 1 && !child.State.ReadyAtInitialization, "Child preparation must inject before initialization.");
 		Check(ReferenceEquals(manager, child.Container.Resolve<InjectraLifecycle>()), "The hierarchy must share one manager.");
 
-		root._Process(0.125);
-		root._PhysicsProcess(0.025);
+		project._Process(0.125);
+		project._PhysicsProcess(0.025);
 		Check(root.State.Frames == 1 && child.State.Frames == 1, "Frame dispatch must not repeat inherited participants.");
 		Check(child.State.LastFrameDelta == 0.125 && child.State.LastPhysicsDelta == 0.025, "Godot deltas must reach the registered interfaces.");
 		child._Process(0.5);
@@ -36,7 +38,7 @@ internal static class GodotLifecycleTests
 		Check(child.State.Frames == 1 && child.State.PhysicsFrames == 1, "Child callbacks must not dispatch the manager again.");
 		var closedState = child.State;
 		child.Free();
-		root._Process(0.1);
+		project._Process(0.1);
 		Check(closedState.Frames == 1 && closedState.Disposals == 1, "Closed scopes must stop receiving updates and dispose owned services.");
 
 		LifecycleScopeProbe? created = null;
@@ -47,11 +49,11 @@ internal static class GodotLifecycleTests
 			root.AddChild(created);
 			Check(created.State.Injected && created.State.Initializations == 0, "Creation during Tick must inject immediately and defer initialization.");
 		};
-		root._Process(0.1);
+		project._Process(0.1);
 		Check(created is not null && created.State.Initializations == 1 && created.State.Frames == 0,
 			"Deferred child initialization must finish after traversal and before the next frame.");
 		child = created!;
-		root._Process(0.1);
+		project._Process(0.1);
 		Check(child.State.Frames == 1, "The new scope must receive the next frame.");
 
 		var frameStart = root.State.Frames;
@@ -66,8 +68,8 @@ internal static class GodotLifecycleTests
 
 		var frameOnlyInitialization = new LifecycleScopeProbe { ExposeFrame = false, ExposePhysics = false };
 		root.AddChild(frameOnlyInitialization);
-		root._Process(0.1);
-		root._PhysicsProcess(0.02);
+		project._Process(0.1);
+		project._PhysicsProcess(0.02);
 		Check(frameOnlyInitialization.State.Initializations == 1 && frameOnlyInitialization.State.Frames == 0
 			&& frameOnlyInitialization.State.PhysicsFrames == 0, "Implemented but unregistered interfaces must not participate.");
 		frameOnlyInitialization.Free();
@@ -94,9 +96,9 @@ internal static class GodotLifecycleTests
 		}
 		Check(failed.State.Disposals == 1, "Failed child initialization must clean up its container.");
 		failed.Free();
-		root._Process(0.1);
+		project._Process(0.1);
 		root.Free();
-		Check(child.State.Disposals == 1, "Root shutdown must dispose child services.");
+		Check(child.State.Disposals == 1, "Scene shutdown must dispose child services.");
 		GD.Print("PASS: Godot frame/physics lifecycle, prepare-before-initialize, child creation during Tick and shutdown.");
 	}
 

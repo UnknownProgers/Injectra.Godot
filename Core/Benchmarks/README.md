@@ -76,8 +76,8 @@ DOTNET_TieredCompilation=0 godot --headless --path Core res://Benchmarks/Contain
 ```
 
 Select `singleton`, `transient`, `factory` or `build` after `--` to run one case.
-Same optimized build command and environment as above. The demo project Autoload
-is freed before measurement, so the benchmark scope is an independent root.
+Same optimized build command and environment as above. The benchmark now creates child scopes under the demo project Autoload.
+Earlier measurements below used an independent root and included lifecycle setup.
 
 Four user registrations: three singleton services and a transient consumer with
 three constructor dependencies. The consumer retains no fields, matching the

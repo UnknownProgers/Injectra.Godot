@@ -12,16 +12,15 @@ namespace Injectra.Godot.Diagnostics;
 internal static class DiagnosticsData
 {
 	// Wire format: [text tree, rows]. Each row: [parent index, label, state, lifetime, source, details].
-	internal static VariantArray Capture(IEnumerable<(string Name, Container Container)> roots, IReadOnlyDictionary<Container, Dictionary<int, string>>? scopePaths = null)
+	internal static VariantArray Capture(IEnumerable<(string Name, Container Container)> roots,
+		IReadOnlyDictionary<int, string>? scopePaths = null)
 	{
 		var rows = new VariantArray();
 		var text = new StringBuilder();
 		foreach (var (name, container) in roots.OrderBy(root => root.Name, StringComparer.OrdinalIgnoreCase))
 		{
 			var snapshot = container.GetDiagnostics();
-			IReadOnlyDictionary<int, string> paths = new Dictionary<int, string> { [snapshot.Id] = name };
-			if (scopePaths is not null && scopePaths.TryGetValue(container, out var scopedPaths))
-				paths = scopedPaths;
+			var paths = scopePaths ?? new Dictionary<int, string> { [snapshot.Id] = name };
 			text.AppendLine(name).Append(snapshot).AppendLine();
 			AddContainer(snapshot, -1, paths);
 		}

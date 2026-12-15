@@ -47,6 +47,8 @@ For these tests, launch Godot with `DOTNET_ROOT` pointing to an isolated .NET 10
 ```
 
 4. Run `dotnet build MyGame.csproj`, then return to Godot.
+5. Save a scene with an `InjectraProjectScope` root and add it under **Project Settings → Globals → Autoload**.
+   Place it before any Autoloads that use Injectra. You can leave its installers empty.
 
 When upgrading from the old addon directory, disable Injectra Diagnostics first and remove the old addon folder.
 Install the new `addons/injectra` directory, rebuild, then enable diagnostics again. Update any manually saved script paths.
@@ -167,13 +169,15 @@ Services are created when resolved, unless registered with `.NonLazy()` or reque
 
 ## Project, scene and child scopes
 
-Use a project scope for services that must survive scene changes:
+Every game needs one project scope. Register services that must survive scene changes here.
 
 1. Create a scene with an `InjectraProjectScope` root.
 2. Assign its installers.
 3. Add it in **Project Settings → Globals → Autoload**, before Autoloads that depend on it.
 
-Only one project scope can be active.
+Godot loads the project scope for both F5 (run project) and F6 (run current scene).
+Every ordinary `InjectraScope` creates a child container. Projects that previously ran a standalone
+scene scope must add the project Autoload before upgrading.
 
 ```text
 ProjectScope [Autoload]          persistent services
@@ -189,7 +193,7 @@ This is the **container hierarchy**. The Autoload and the level scene are siblin
 | Through `SceneFactory` | The factory's container |
 | By Godot, under another scope | The nearest ancestor scope's container |
 | Without a scope ancestor | The active project scope's container |
-| Without either | A new independent root |
+| Without an active project scope | Preparation fails with an Autoload setup error |
 
 Children use parent registrations unless they register their own replacement.
 A parent singleton remains owned by the parent and keeps its original dependencies.
@@ -272,7 +276,7 @@ Automatic resource injection is not currently exposed by the scope API.
 
 ## Service lifecycle
 
-The root scope enables one `InjectraLifecycle` for its entire container hierarchy.
+The project Autoload enables one `InjectraLifecycle` for its entire container hierarchy.
 Child scopes join it automatically. Register the lifecycle interfaces explicitly:
 
 ```csharp
@@ -303,7 +307,7 @@ Do not rely on the order of different services within a phase.
 
 The root's processing and pause mode control dispatch. Individual participant nodes' processing flags do not filter these callbacks.
 A child created during a tick joins after the current traversal. Closing it removes its participants.
-Use `QueueFree()` rather than synchronously freeing the root inside its own lifecycle callback.
+Keep the project Autoload alive for the lifetime of the game. Use `QueueFree()` to close a level from a callback.
 
 To add phases, override `ConfigureLifecycle` on the root and call the base method to keep physics dispatch.
 Do not call `UseLifecycle()` in installers; the addon enables it on the root.
@@ -380,8 +384,7 @@ medians of seven short samples. These are indicative measurements, not export-bu
 
 Method injection uses an existing node and three singleton arguments. A new injector
 includes reflection plan discovery; it does not mean a cold process or first JIT compilation.
-Scene creation uses a single-node scene without parent attachment. Scope preparation
-includes node creation, container registrations and lifecycle setup, without entering the scene tree.
+Scene creation uses a single-node scene without parent attachment. These historical scope measurements used an independent root. The current benchmark creates a child of the project Autoload.
 Cleanup is excluded. Allocation figures cover managed memory, not Godot's native allocations.
 
 In this scene fixture, SceneFactory adds approximately 0.12–0.14 µs over direct

@@ -50,9 +50,8 @@ internal static class ProjectScopeTests
 		project.Free();
 
 		var standalone = new InjectraScope();
-		standalone.Prepare();
-		Check(standalone.Container.Resolve<SceneFactory>() is not null, "Scenes must still work without a project scope.");
-		Throws<ResolutionException>(() => standalone.Container.Resolve<DemoProjectSession>());
+		Throws<InvalidOperationException>(() => standalone.Prepare());
+		Check(standalone.PreparedContainer is null, "A scope without the project Autoload must never build a root.");
 		standalone.Free();
 
 		FailureAndShutdown();
