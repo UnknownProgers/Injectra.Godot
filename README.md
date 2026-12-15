@@ -277,6 +277,31 @@ The addon still works without the generator through this fallback.
 Referenced resources are not traversed, and `RegisterInstance` does not automatically invoke `[Inject]`.
 Automatic resource injection is not currently exposed by the scope API.
 
+### Diagnose an injection failure
+
+Use `InjectionException.Reason` to distinguish a missing argument from an exception inside your method.
+For example, in the Spawner above, inspect the original Core error for the requested service
+and the container that reported the failure.
+
+```csharp
+try
+{
+	_scenes.Instantiate<Node>(PlayerScene, this);
+}
+catch (InjectionException error) when (error.Reason == InjectionFailureReason.DependencyResolutionFailed
+                                      && error.InnerException is ResolutionException cause)
+{
+	GD.PushError($"{error.TargetType?.Name}.{error.MethodName} needs {error.DependencyType?.Name}. "
+		+ $"{cause.Reason} in {cause.ContainerName}.");
+	throw;
+}
+```
+
+`TargetType` is the runtime type. `DeclaringType` identifies the class that declared the method.
+`NodePath` captures the absolute path when the node is in the tree. It is null during pre-tree injection.
+`MethodThrew` preserves the user exception in `InnerException`. Reflection also reports
+`MultipleMethods` and `InvalidMethod` for invalid declarations.
+
 ## Service lifecycle
 
 Select the `InjectraProjectScope` node in your Autoload scene and open **Lifecycle** in the inspector.

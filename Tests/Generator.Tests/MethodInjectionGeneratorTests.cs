@@ -193,7 +193,17 @@ public sealed partial class MethodInjectionGeneratorTests
 		var parse = new CSharpParseOptions(LanguageVersion.Preview);
 		var support = new[]
 		{
-			"namespace Godot { public class Node { } }",
+			"""
+			namespace Godot
+			{
+				public class GodotObject { public static bool IsInstanceValid(GodotObject value) => true; }
+				public class Node : GodotObject
+				{
+					public bool IsInsideTree() => false;
+					public string GetPath() => throw new InvalidOperationException();
+				}
+			}
+			""",
 			File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "RuntimeSources", "IGeneratedInjectable.cs")),
 			File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "RuntimeSources", "InjectionException.cs")),
 			"global using System;"

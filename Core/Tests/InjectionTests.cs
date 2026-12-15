@@ -37,7 +37,9 @@ internal static class InjectionTests
 			Check(invalidOverride.Calls == 0, "An override plus another injection method is a duplicate, regardless of the repeated attribute.");
 		}
 		var multiple = new MultipleTarget();
-		Throws<InjectionException>(() => injector.Inject(multiple));
+		var duplicate = Throws<InjectionException>(() => injector.Inject(multiple));
+		Check(duplicate.Reason == InjectionFailureReason.MultipleMethods && duplicate.MethodName is null,
+			"Conflicting methods must not identify an arbitrary method.");
 		Check(multiple.Calls == 0, "Multiple injection methods in one class must fail before any calls.");
 		var partiallyInvalid = new PartiallyInvalidTarget();
 		Throws<InjectionException>(() => injector.Inject(partiallyInvalid));
@@ -46,11 +48,18 @@ internal static class InjectionTests
 		foreach (var invalid in new object[] { new PrivateTarget(), new StaticTarget(), new ReturnTarget(), new GenericTarget(), new RefTarget(), new AsyncTarget(), new VarargTarget() })
 		{
 			var error = Throws<InjectionException>(() => injector.Inject(invalid));
+			Check(error.Reason == InjectionFailureReason.InvalidMethod && error.DeclaringType == invalid.GetType(),
+				"Invalid method diagnostics must report the declaring class.");
 			Check(error.Message.Contains(invalid.GetType().Name), "Invalid-method diagnostics must identify the declaring type.");
 		}
 		var missing = Throws<InjectionException>(() => injector.Inject(new MissingTarget()));
+		Check(missing.Reason == InjectionFailureReason.DependencyResolutionFailed && missing.DependencyType == typeof(Unregistered)
+		      && missing.TargetType == typeof(MissingTarget) && missing.MethodName == "Construct" && missing.NodePath is null,
+			"Reflection failures must identify the target, method and dependency.");
 		Check(missing.InnerException is ResolutionException && missing.Message.Contains(nameof(Unregistered)), "Missing dependencies must identify their contract and preserve the resolution error.");
 		var thrown = Throws<InjectionException>(() => injector.Inject(new ThrowingTarget()));
+		Check(thrown.Reason == InjectionFailureReason.MethodThrew && thrown.DependencyType is null,
+			"Method failures have no failed argument.");
 		Check(thrown.InnerException is InvalidOperationException { Message: "User error" }, "User exceptions must retain their original cause.");
 		Throws<ArgumentNullException>(() => new MethodInjector(null!));
 		Throws<ArgumentNullException>(() => injector.Inject(null!));

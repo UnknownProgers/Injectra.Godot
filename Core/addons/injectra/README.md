@@ -95,6 +95,9 @@ It generates C# during compilation and adds no runtime library. The base `Inject
 The generator emits complete inherited plans for top-level, nongeneric partial Node classes.
 Each class may declare at most one injection method; overrides inherit `[Inject]` and may repeat it without changing calls.
 An override plus another local injection method is a duplicate in either case.
+Check `InjectionException.Reason`, `TargetType`, `MethodName`, and `DependencyType` when injection fails.
+`InnerException` preserves the original error. `NodePath` is available only for nodes already in the scene tree.
+
 Duplicate declarations produce `IGG001` at compile time, or `InjectionException` before any calls on reflection fallback.
 Scopes and scene factories select generated plans automatically. Types without injection methods get empty plans, avoiding reflection
 discovery.

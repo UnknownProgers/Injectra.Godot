@@ -46,7 +46,7 @@ internal sealed class MethodInjector
 
 		if (_methods is null || !_methods.TryGetValue(type, out var methods))
 		{
-			methods = Prepare(type);
+			methods = Prepare(target);
 			(_methods ??= []).Add(type, methods);
 		}
 
@@ -61,7 +61,8 @@ internal sealed class MethodInjector
 				}
 				catch (Exception error)
 				{
-					throw new InjectionException($"Cannot resolve {injection.Dependencies[i]} for {injection.Method.DeclaringType}.{injection.Method.Name} on {type}.", error);
+					throw InjectionException.ResolutionFailed(target, injection.Method.DeclaringType!, injection.Method.Name,
+						injection.Dependencies[i], error);
 				}
 			}
 
@@ -71,7 +72,8 @@ internal sealed class MethodInjector
 			}
 			catch (TargetInvocationException error)
 			{
-				throw new InjectionException($"Injection method {injection.Method.DeclaringType}.{injection.Method.Name} on {type} failed.", error.InnerException ?? error);
+				throw InjectionException.InvocationFailed(target, injection.Method.DeclaringType!, injection.Method.Name,
+					error.InnerException ?? error);
 			}
 		}
 	}
@@ -97,11 +99,11 @@ internal sealed class MethodInjector
 				InjectTree(child);
 	}
 
-	private static InjectionMethod[] Prepare(Type type)
+	private static InjectionMethod[] Prepare(object target)
 	{
 		var methods = new List<InjectionMethod>();
 		var virtualMethods = new Dictionary<MethodInfo, int>();
-		Visit(type);
+		Visit(target.GetType());
 		return methods.ToArray();
 
 		void Visit(Type current)
@@ -120,7 +122,8 @@ internal sealed class MethodInjector
 					| BindingFlags.NonPublic)
 				.Where(method => method.IsDefined(typeof(InjectAttribute), inherit: true)).ToArray();
 			if (declared.Length > 1)
-				throw new InjectionException($"Type {current} declares more than one injection method; declare at most one per class.");
+				throw new InjectionException($"Type {current} declares more than one injection method; declare at most one per class.",
+					InjectionFailureReason.MultipleMethods, target, current);
 
 			foreach (var method in declared)
 			{
@@ -136,7 +139,9 @@ internal sealed class MethodInjector
 					    || parameter.ParameterType.IsPointer
 					    || parameter.ParameterType.IsFunctionPointer))
 					throw new InjectionException($"Unsupported injection method {current}.{method.Name}: "
-						+ $"expected a public instance synchronous void method without generic, variable-argument, by-reference, pointer or ref-struct parameters.");
+						+ "expected a public instance synchronous void method without generic, "
+						+ "variable-argument, by-reference, pointer or ref-struct parameters.",
+						InjectionFailureReason.InvalidMethod, target, current, method.Name);
 
 				var injection = new InjectionMethod(method, parameters.Select(parameter => parameter.ParameterType).ToArray());
 				if (method.IsVirtual)

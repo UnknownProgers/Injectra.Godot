@@ -22,7 +22,7 @@ public partial class LifecycleTests : Node
 			ReadyDoesNotRepeatWithoutRequestReady();
 			InjectionTests.Run(this);
 			ReflectionFallbackTests.Run();
-			GeneratedInjectionTests.Run();
+			GeneratedInjectionTests.Run(this);
 			ScopeTests.Run(this);
 			SceneRegistryTests.Run(this);
 			DiagnosticsTests.Run(this);

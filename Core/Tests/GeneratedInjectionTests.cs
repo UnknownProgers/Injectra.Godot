@@ -7,11 +7,11 @@ namespace Injectra.Godot.Tests;
 
 internal static class GeneratedInjectionTests
 {
-	internal static void Run()
+	internal static void Run(Node parent)
 	{
 		GeneratedCallsUseTypedResolution();
 		GeneratedCallsUseChildOverrides();
-		FailuresPreserveTheirCauses();
+		FailuresPreserveTheirCauses(parent);
 		DerivedNodesGenerateACompletePlan();
 		OverridesRunOnceWithOrWithoutRepeatedAttribute();
 		InjectionNode.Created.Clear();
@@ -51,20 +51,30 @@ internal static class GeneratedInjectionTests
 		node.Free();
 	}
 
-	private static void FailuresPreserveTheirCauses()
+	private static void FailuresPreserveTheirCauses(Node parent)
 	{
-		using var empty = new ContainerBuilder().Build();
-		var node = new InjectionNode();
+		using var empty = new ContainerBuilder("Level").Build();
+		var node = new GeneratedDerivedProbe();
 		var resolutionError = Throws<InjectionException>(() => new MethodInjector(empty).Inject(node));
-		Check(resolutionError.InnerException is ResolutionException && resolutionError.Message.Contains("Construct"),
+		Check(resolutionError.Reason == InjectionFailureReason.DependencyResolutionFailed && resolutionError.NodePath is null,
+			"Detached nodes have no scene-tree path.");
+		Check(resolutionError.TargetType == typeof(GeneratedDerivedProbe) && resolutionError.DeclaringType == typeof(InjectionNode)
+		      && resolutionError.MethodName == "Construct" && resolutionError.DependencyType == typeof(InjectionDependency),
+			"Inherited injection failures must distinguish the runtime target from the class declaring the method.");
+		Check(resolutionError.InnerException is ResolutionException { Reason: FailureReason.ServiceNotRegistered, ContainerName: "Level" }
+		      && resolutionError.Message.Contains("Construct"),
 			"Generated resolution errors must preserve their cause and identify the injection method.");
 
 		var resolver = new TypedResolver(new InjectionDependency());
+		parent.AddChild(node);
+		var path = node.GetPath().ToString();
 		node.FailInjection = true;
 		var methodError = Throws<InjectionException>(() => new MethodInjector(resolver).Inject(node));
+		node.Free();
+		Check(methodError.Reason == InjectionFailureReason.MethodThrew && methodError.DependencyType is null && methodError.NodePath == path,
+			"The exception must preserve the attached node path after cleanup.");
 		Check(methodError.InnerException is InvalidOperationException { Message: "Deliberate injection failure." },
 			"Generated method errors must preserve the original user exception.");
-		node.Free();
 	}
 
 	private static void DerivedNodesGenerateACompletePlan()

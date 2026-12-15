@@ -46,8 +46,8 @@ internal static class InjectionSourceEmitter
 			                          }
 			                          catch (global::System.Exception error)
 			                          {
-			                          	throw new global::Injectra.Godot.InjectionException(
-			                          		$"Cannot resolve {typeof({{dependency}})} for {typeof({{declaring}})}.{{method.Name}} on {runtimeType}.", error);
+			                          	throw global::Injectra.Godot.InjectionException.ResolutionFailed(
+			                          		this, typeof({{declaring}}), "{{method.Name}}", typeof({{dependency}}), error);
 			                          }
 			                          """);
 		}
@@ -61,8 +61,8 @@ internal static class InjectionSourceEmitter
 		         	}
 		         	catch (global::System.Exception error)
 		         	{
-		         		throw new global::Injectra.Godot.InjectionException(
-		         			$"Injection method {typeof({{declaring}})}.{{method.Name}} on {runtimeType} failed.", error);
+		         		throw global::Injectra.Godot.InjectionException.InvocationFailed(
+		         			this, typeof({{declaring}}), "{{method.Name}}", error);
 		         	}
 		         }
 		         """;
