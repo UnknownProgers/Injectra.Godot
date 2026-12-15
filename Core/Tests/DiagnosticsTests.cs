@@ -75,6 +75,8 @@ internal static class DiagnosticsTests
 
 	private static void AllScopesHaveTheirActualPaths(Node parent)
 	{
+		var project = InjectraProjectScope.Active!;
+		Check(project.Container.Name == project.Name.ToString(), "The root container must use the Autoload name.");
 		var level = new InjectraScope { Name = "DiagnosticLevel" };
 		var inventory = new InjectraScope { Name = "Inventory" };
 		var combat = new InjectraScope { Name = "Combat" };
@@ -90,6 +92,9 @@ internal static class DiagnosticsTests
 		// Native node order must not determine which DI container receives a scope path.
 		level.MoveChild(combat, 0);
 		var packet = DiagnosticsBridge.CaptureTree(parent.GetTree().Root);
+		var inventoryId = inventory.Container.GetDiagnostics().Id;
+		Check(packet[0].AsString().Contains($"Container #{inventoryId} (Inventory)"),
+			"The copied tree must include the child container name.");
 		var rows = packet[1].AsGodotArray();
 		foreach (var scope in new[] { level, inventory, combat, preview })
 		{
@@ -103,13 +108,14 @@ internal static class DiagnosticsTests
 		Check(plainRow[5].AsString().Contains("Scope path: none"), "A plain C# container must not borrow a neighboring scope's path.");
 
 		var detachedId = detachedScope.Container.GetDiagnostics().Id;
-		var detachedRow = rows.Select(value => value.AsGodotArray()).Single(row => row[1].AsString() == $"Container #{detachedId}");
+		var detachedRow = rows.Select(value => value.AsGodotArray())
+			.Single(row => row[1].AsString() == $"Container #{detachedId} (Detached)");
 		Check(detachedRow[5].AsString().Contains("Scope path: none"), "A detached scope has no absolute scene-tree path and must not borrow one.");
 
 		var oldPath = inventory.GetPath().ToString();
 		inventory.Name = "RenamedInventory";
+		Check(inventory.Container.Name == "Inventory", "Renaming a node must preserve its original container name.");
 		var refreshedRows = DiagnosticsBridge.CaptureTree(parent.GetTree().Root)[1].AsGodotArray();
-		var inventoryId = inventory.Container.GetDiagnostics().Id;
 		Check(refreshedRows.Select(value => value.AsGodotArray()).Any(row => row[1].AsString() == $"Container #{inventoryId} (RenamedInventory)"),
 			"Refreshing must update the scope node name in the container label.");
 		var previewId = preview.Container.GetDiagnostics().Id;

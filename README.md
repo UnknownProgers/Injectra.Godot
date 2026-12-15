@@ -401,7 +401,11 @@ Godot still owns native node/resource lifetimes. Do not transfer disposal to the
 
 The panel shows scope/container hierarchies, registration aliases, lifetimes, ownership, overrides and constructor dependencies.
 Containers appear before registrations; registrations are sorted by implementation name. Row labels show only the implementation; contracts are listed in the details panel. Scope paths appear in the details panel.
-Factory dependencies are unknown; transient instances are not tracked. Container IDs belong to the current snapshot.
+Factory dependencies are unknown; transient instances are not tracked. Container IDs stay stable across refreshes within the same project root.
+
+Each container takes its scope node's name at creation. Exceptions and **Copy text** retain that name.
+After a node rename, **Refresh** shows the current name and path in the panel.
+Detached scopes use their original container name until attached.
 
 Root containers stay expanded; all branches below them start collapsed. Expand a registration to see its direct dependencies; nested dependency branches stay closed.
 Shift + click on a collapse arrow expands that entire branch; Ctrl + click collapses it recursively.

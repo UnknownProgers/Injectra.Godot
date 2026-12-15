@@ -82,6 +82,8 @@ public partial class InjectraScope : Node
 
 		try
 		{
+			var nodeName = Name;
+			var containerName = nodeName.IsEmpty ? null : nodeName.ToString();
 			if (this is InjectraProjectScope project)
 			{
 				for (var ancestor = parent ?? GetParent(); ancestor is not null; ancestor = ancestor.GetParent())
@@ -92,7 +94,7 @@ public partial class InjectraScope : Node
 					throw new InvalidOperationException("A project scope cannot be created through another container.");
 
 				project.Activate();
-				var builder = new ContainerBuilder();
+				var builder = new ContainerBuilder(containerName);
 				Install(builder, null);
 				if (project.Enabled)
 					builder.UseLifecycle(ConfigureLifecycle);
@@ -109,7 +111,7 @@ public partial class InjectraScope : Node
 				else if (!parentContainer.TryResolve<InjectraProjectScope>(out var projectScope) || !ReferenceEquals(projectScope, active))
 					throw new InvalidOperationException("The parent container must belong to the active InjectraProjectScope.");
 
-				_container = parentContainer.CreateChild(builder => Install(builder, parentContainer), InjectNodes);
+				_container = parentContainer.CreateChild(builder => Install(builder, parentContainer), InjectNodes, containerName);
 			}
 		}
 		catch (Exception setupError)

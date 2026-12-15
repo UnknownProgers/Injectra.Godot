@@ -73,9 +73,9 @@ Use `Instantiate<Player>(packedScene, parent)` when choosing between scenes shar
 
 The view is read-only. It shows container children, registration aliases, created/pending state, lifetimes,
 ownership, overrides, and constructor dependency sources. Containers appear first; registrations are sorted by implementation name. Row labels show only the implementation; contracts are listed in the details panel.
-Container rows use compact numeric labels. Their details show the current Godot scope path; plain C# containers and detached scopes have no
-attached scope path.
-Container IDs are local to the snapshot.
+Container IDs stay stable across refreshes within the same project root. Attached scopes show the current node name and path.
+Detached scopes and plain C# containers show their diagnostic name when available, without a scene path.
+Exceptions and **Copy text** use the name recorded when the container was created.
 
 Root containers stay expanded; all branches below them start collapsed. Expand a registration to see its direct dependencies; nested dependency branches stay closed.
 Shift + click on a collapse arrow expands that entire branch; Ctrl + click collapses it recursively.
