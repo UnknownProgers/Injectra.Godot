@@ -1,19 +1,65 @@
-# Method injection benchmarks
+# Injectra.Godot benchmarks
 
 Short microbenchmarks running on the Godot main thread with real nodes, the actual
 `MethodInjector`, generated injection code and an Injectra container.
 No runtime injector changes or simulated Godot types are required.
+
+## .NET 10 baseline — 2026-12-15
+
+Commit `1e547b7`, Injectra 0.9.1-alpha.1 from NuGet, Godot 4.6.1 .NET, SDK 10.0.116,
+runtime 10.0.16, CachyOS Linux x64, AMD Ryzen 7 9800X3D. The project Autoload remained active.
+The first nine cases measure injection, resolution and scene creation. The last eight are
+separate controls from the preparation suite. Their times cannot be added together.
+
+Each suite ran in three separate Godot processes. Each process reported the median of seven samples.
+The table shows the median and range of those three time medians, plus the median managed bytes per
+operation. Cleanup and native Godot allocations are excluded.
+
+| Case | ns/op | Range of run medians (ns) | Managed B/op |
+| --- | ---: | ---: | ---: |
+| Generated / warm | 45.31 | 45.20–45.49 | 0 |
+| Reflection / warm | 69.27 | 69.10–71.67 | 48 |
+| Generated / cold | 50.76 | 50.71–50.86 | 32 |
+| Reflection / cold | 6020.83 | 5964.03–6098.80 | 6088 |
+| Singleton resolve | 8.89 | 8.84–8.91 | 0 |
+| Transient resolve, 3 singleton deps | 20.01 | 19.98–20.24 | 24 |
+| PackedScene instantiate, no DI | 1472.85 | 1466.52–1489.94 | 328 |
+| SceneFactory instantiate + inject root | 1551.83 | 1549.26–1565.98 | 328 |
+| Scope create + prepare, 4 registrations | 2481.25 | 2477.11–2567.61 | 3824 |
+| Node construction only | 282.93 | 278.85–285.47 | 104 |
+| BenchmarkScope construction only | 839.43 | 834.45–848.96 | 256 |
+| Core build, 4 registrations | 793.79 | 782.17–807.23 | 2248 |
+| Core build + lifecycle + initialize | 1550.51 | 1532.56–1552.65 | 4064 |
+| Fresh injector, empty scope injection | 16.25 | 15.86–19.30 | 32 |
+| Reused injector, empty scope injection | 9.80 | 9.76–10.07 | 0 |
+| Full scope, injection discovery bypassed | 2257.30 | 2201.99–2317.23 | 3902.66 |
+| Full scope, current implementation | 2753.24 | 2698.82–2763.91 | 3824 |
+
+A fresh injector discovers the reflection plan on every operation. Reusing the injector avoids
+that discovery but still allocates an argument array. The generated path uses typed calls.
+In the single-node scene test, both creation paths allocated 328 managed bytes per operation.
+
+The same child scope operation measured 2.48 µs in the container suite and 2.75 µs in the preparation
+suite. Compare changes within the same suite and run order. The older .NET 11 runs below used
+different package versions and an independent root for scope creation.
 
 ## Run
 
 From the repository root:
 
 ```sh
-dotnet build Core/Core.csproj --configuration Debug -p:Optimize=true
-DOTNET_TieredCompilation=0 godot --headless --path Core res://Benchmarks/InjectionBenchmarks.tscn
+dotnet build Core/Core.csproj --configuration Debug --no-incremental -p:Optimize=true
+export DOTNET_TieredCompilation=0
+for run in 1 2 3; do
+    godot --headless --path Core res://Benchmarks/InjectionBenchmarks.tscn
+    godot --headless --path Core res://Benchmarks/ContainerBenchmarks.tscn
+    godot --headless --path Core res://Benchmarks/ContainerBenchmarks.tscn -- preparation
+done
 ```
 
 Use the Godot **.NET** executable. `godot` above stands for its local path.
+Check the runtime printed by each scene. If Godot loads a newer runtime, set `DOTNET_ROOT`
+to an isolated .NET 10 installation for the Godot processes.
 The editor configuration keeps editor-only addon APIs available; `Optimize=true`
 enables compiler optimizations. Tiered compilation is disabled for reproducible
 steady-state comparisons without JIT tier changes during short samples.
@@ -83,14 +129,14 @@ Four user registrations: three singleton services and a transient consumer with
 three constructor dependencies. The consumer retains no fields, matching the
 core benchmark's 24-byte object. Resolve uses the Type-based API, as in the core
 comparison. The scope additionally installs its own scope instance, SceneFactory
-and lifecycle. No Grove or Microsoft DI dependencies are added.
+and attaches to the project lifecycle. No Grove or Microsoft DI dependencies are added.
 
 - Singleton/transient: resolve from one prepared scope's container.
 - Factory: instantiate a loaded, single-node PackedScene through the scope's
   SceneFactory and inject its root using generated method injection. Three
   arguments reference the same singleton, as in the injection benchmark above.
 - Build: create a fresh BenchmarkScope and call Prepare, including native Node
-  creation, registrations, root lifecycle setup and root injection discovery.
+  creation, registrations, child lifecycle attachment and scope injection.
   The scope stays outside SceneTree: EnterTree/Ready/child callbacks are excluded.
 
 Each case has 2,000 warm-up operations and seven samples. Resolve uses 100,000

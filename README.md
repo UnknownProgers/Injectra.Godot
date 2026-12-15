@@ -442,27 +442,23 @@ The plugin manages an `InjectraDiagnostics` Autoload for debugger communication;
 
 ## Performance
 
-Measured inside Godot 4.6.1 .NET on Linux x64, AMD Ryzen 7 9800X3D, .NET 11,
-using Injectra 0.7.0-alpha.1. Optimized editor build, tiered compilation disabled;
-medians of seven short samples. These are indicative measurements, not export-build guarantees.
+Measured on Godot 4.6.1 with .NET 10.0.16 and Injectra 0.9.1-alpha.1 on Linux x64
+(AMD Ryzen 7 9800X3D). Each result is the median of three runs of seven samples each.
+The editor build used compiler optimizations with tiered compilation disabled.
 
 | Operation | Time | Managed allocation per operation |
-|---|---:|---:|
-| Generated method injection, warm | 43 ns | 0 B |
-| Reflection method injection, warm | 68 ns | 48 B |
-| Reflection method injection, new injector | 5.6–5.9 µs | 6,088 B |
-| PackedScene instantiation without DI | 1.45–1.48 µs | 320 B |
-| SceneFactory instantiation + generated root injection | 1.58–1.60 µs | 320 B |
-| Scope creation + preparation, four user registrations | 2.48–3.17 µs | 5,576 B |
+| --- | ---: | ---: |
+| Generated injection, reused injector | 45 ns | 0 B |
+| Reflection injection, reused injector | 69 ns | 48 B |
+| Generated injection, new injector | 51 ns | 32 B |
+| Reflection injection, new injector | 6.02 µs | 6,088 B |
+| Instantiate a single-node PackedScene | 1.47 µs | 328 B |
+| Instantiate through SceneFactory and inject the root | 1.55 µs | 328 B |
+| Create and prepare a child scope with four user registrations | 2.48 µs | 3,824 B |
 
-Method injection uses an existing node and three singleton arguments. A new injector
-includes reflection plan discovery; it does not mean a cold process or first JIT compilation.
-Scene creation uses a single-node scene without parent attachment. These historical scope measurements used an independent root. The current benchmark creates a child of the project Autoload.
-Cleanup is excluded. Allocation figures cover managed memory, not Godot's native allocations.
-
-In this scene fixture, SceneFactory adds approximately 0.12–0.14 µs over direct
-instantiation, with no additional managed allocation per operation. Real costs depend
-on scene size, injection targets and service constructors.
+Injection uses an existing node with three singleton arguments. A new injector repeats reflection
+discovery on the fallback path. The scene and child scope stay outside the scene tree.
+Cleanup and native allocations are excluded. See the [full results and reproduction commands](Core/Benchmarks/README.md).
 
 ## Current limits
 
