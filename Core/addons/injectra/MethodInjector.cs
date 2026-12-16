@@ -85,11 +85,26 @@ internal sealed class MethodInjector
 	{
 		ArgumentNullException.ThrowIfNull(root);
 		Inject(root);
+		var count = root.GetChildCount();
+		if (count == 0)
+			return;
+		if (count == 1)
+		{
+			InjectChild(root.GetChild(0));
+			return;
+		}
+
+		// A child's injection method may reorder its siblings.
 		foreach (var child in root.GetChildren())
-			if (child is InjectraScope scope)
-				PrepareScope(scope);
-			else
-				InjectTree(child);
+			InjectChild(child);
+	}
+
+	private void InjectChild(Node child)
+	{
+		if (child is InjectraScope scope)
+			PrepareScope(scope);
+		else
+			InjectTree(child);
 	}
 
 	internal void PrepareScope(InjectraScope scope)

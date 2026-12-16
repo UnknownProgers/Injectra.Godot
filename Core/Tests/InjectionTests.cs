@@ -6,7 +6,7 @@ using Godot;
 
 namespace Injectra.Godot.Tests;
 
-internal static class InjectionTests
+internal static partial class InjectionTests
 {
 	public static void Run(Node parent)
 	{
@@ -75,8 +75,39 @@ internal static class InjectionTests
 		var freed = new Node();
 		freed.Free();
 		Throws<ObjectDisposedException>(() => injector.Inject(freed));
+		VerifySiblingTraversal(injector);
 		SceneCreation(parent, container, dependency);
 		GD.Print("PASS: method injection, inheritance, validation, resources, scene creation and failed-instance cleanup.");
+	}
+
+	private static void VerifySiblingTraversal(MethodInjector injector)
+	{
+		var root = new Node();
+		try
+		{
+			var first = new MovingChild();
+			var second = new MovingChild();
+			root.AddChild(first);
+			root.AddChild(second);
+			injector.InjectTree(root);
+			Check(first.Calls == 1 && second.Calls == 1, "Reordering siblings must not skip or repeat injection.");
+		}
+		finally
+		{
+			root.Free();
+		}
+	}
+
+	private partial class MovingChild : Node
+	{
+		internal int Calls { get; private set; }
+
+		[Inject]
+		public void Construct()
+		{
+			Calls++;
+			GetParent().MoveChild(this, 1);
+		}
 	}
 
 	private static void SceneCreation(Node parent, IResolver resolver, InjectionDependency dependency)

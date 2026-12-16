@@ -4,6 +4,27 @@ Short microbenchmarks running on the Godot main thread with real nodes, the actu
 `MethodInjector`, generated injection code and an Injectra container.
 No runtime injector changes or simulated Godot types are required.
 
+## InjectTree on .NET 10 — 2026-12-16
+
+The traversal skips child collections for leaves and directly visits a single child.
+With multiple children it keeps a snapshot so an injection method can reorder siblings
+without skipping or repeating a node.
+
+| Detached tree | Before (ns/op) | After (ns/op) | Before (managed B/op) | After (managed B/op) |
+| --- | ---: | ---: | ---: | ---: |
+| Single node | 325.22 | 64.57 | 168 | 0 |
+| Chain of 32 nodes | 27121.37 | 3016.84 | 5376 | 0 |
+| Root with 31 children | 31433.61 | 14639.34 | 5376 | 168 |
+
+Each operation injects an existing tree of generated probes with one reused injector.
+Creation and cleanup are excluded. The benchmark checks each node's call count.
+Results are medians of three runs with seven samples of 512 traversals per run.
+Use the optimized build described below and run from the repository root.
+
+```sh
+DOTNET_TieredCompilation=0 godot --headless --path Core res://Benchmarks/ContainerBenchmarks.tscn -- tree
+```
+
 ## Reflection arguments on .NET 10 — 2026-12-15
 
 Each plan now caches a `MethodInvoker`. Calls with up to four arguments use a

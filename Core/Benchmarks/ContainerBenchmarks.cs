@@ -28,8 +28,8 @@ public partial class ContainerBenchmarks : Node
 	private static void Run()
 	{
 		var selected = OS.GetCmdlineUserArgs().FirstOrDefault() ?? "all";
-		if (selected is not ("all" or "singleton" or "transient" or "factory" or "build" or "preparation"))
-			throw new ArgumentException("Select all, singleton, transient, factory, build or preparation after --.");
+		if (selected is not ("all" or "singleton" or "transient" or "factory" or "build" or "tree" or "preparation"))
+			throw new ArgumentException("Select all, singleton, transient, factory, build, tree or preparation after --.");
 
 		var scope = new BenchmarkScope();
 		scope.Prepare();
@@ -59,6 +59,13 @@ public partial class ContainerBenchmarks : Node
 			GD.Print("7 samples; median; main thread. Child scope: node, registrations and lifecycle attachment. Cleanup excluded.");
 			GD.Print("| Case | ns/op | Managed B/op | Min ns | Max ns |");
 			GD.Print("|---|---:|---:|---:|---:|");
+			if (selected == "tree")
+			{
+				var injector = new MethodInjector(container);
+				MeasureTree(injector, 1, 1);
+				MeasureTree(injector, 32, 1);
+				MeasureTree(injector, 32, 31);
+			}
 			if (selected == "preparation")
 				ScopePreparationMeasurements.Run(scope);
 			if (selected is "all" or "singleton")
@@ -92,6 +99,34 @@ public partial class ContainerBenchmarks : Node
 		finally
 		{
 			scope.Free();
+		}
+	}
+
+	private static void MeasureTree(MethodInjector injector, int count, int width)
+	{
+		var nodes = new InjectionProbe[count];
+		nodes[0] = new InjectionProbe();
+		try
+		{
+			for (var i = 1; i < count; i++)
+			{
+				nodes[i] = new InjectionProbe();
+				nodes[(i - 1) / width].AddChild(nodes[i]);
+			}
+
+			var calls = 0;
+			Measure($"InjectTree, nodes={count}, width={width}", () =>
+			{
+				injector.InjectTree(nodes[0]);
+				calls++;
+				return nodes[0];
+			}, 512);
+			if (nodes.Any(node => node.Calls != calls))
+				throw new InvalidOperationException("Each node must be injected once per traversal.");
+		}
+		finally
+		{
+			nodes[0].Free();
 		}
 	}
 
