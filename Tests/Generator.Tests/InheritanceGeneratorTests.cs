@@ -172,6 +172,7 @@ public sealed partial class MethodInjectionGeneratorTests
 		                      {
 		                      	public object? Received;
 		                      	[Inject] public void Construct(T dependency) => Received = dependency;
+		                          public void Construct(string other) => throw new System.Exception("Wrong overload");
 		                      }
 		                      public partial class Child : Base<Service> { }
 		                      public static class Entry
@@ -189,6 +190,22 @@ public sealed partial class MethodInjectionGeneratorTests
 		                      """);
 		Assert.Contains("resolver.Resolve<global::Service>()", result.Source);
 		Assert.Equal(true, Run(result.Compilation));
+	}
+
+	[Fact]
+	public void CollidingOverloadsOnClosedGenericBaseUseReflection()
+	{
+		var result = Generate("""
+		                      using Injectra;
+		                      public sealed class Service;
+		                      public abstract partial class Base<T> : Godot.Node
+		                      {
+		                          [Inject] public void Construct(T dependency) { }
+		                          public void Construct(Service dependency) => throw new System.Exception("Wrong overload");
+		                      }
+		                      public partial class Child : Base<Service> { }
+		                      """);
+		Assert.Empty(result.Generated);
 	}
 
 	[Theory]

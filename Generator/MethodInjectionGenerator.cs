@@ -122,7 +122,15 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 	private static bool Supported(IMethodSymbol method) => InjectionSignature.Validate(method) is null
 		&& method.MethodKind == MethodKind.Ordinary && !method.IsPartialDefinition && method.PartialDefinitionPart is null
 		&& !method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.ConditionalAttribute")
-		&& !PreventsDirectCall(method) && !PreventsDirectCall(method.ContainingType);
+		&& !HasCollidingOverload(method) && !PreventsDirectCall(method) && !PreventsDirectCall(method.ContainingType);
+
+	// Closing Base<T> can make Construct(T) and Construct(Service) identical at the call site.
+	private static bool HasCollidingOverload(IMethodSymbol method) => method.ContainingType.IsGenericType
+		&& method.ContainingType.GetMembers(method.Name).OfType<IMethodSymbol>().Any(other =>
+			!SymbolEqualityComparer.Default.Equals(other, method) && !other.IsGenericMethod && !other.IsStatic
+			&& other.Parameters.All(parameter => parameter.RefKind == RefKind.None)
+			&& other.Parameters.Select(parameter => parameter.Type)
+				.SequenceEqual(method.Parameters.Select(parameter => parameter.Type), SymbolEqualityComparer.Default));
 
 	private static bool PreventsDirectCall(ISymbol symbol) => symbol.GetAttributes().Any(attribute =>
 		attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.CodeAnalysis.ExperimentalAttribute"

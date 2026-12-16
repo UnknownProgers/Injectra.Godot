@@ -20,6 +20,11 @@ internal static partial class ReflectionFallbackTests
 			if ((object)node is IGeneratedInjectable)
 				throw new InvalidOperationException("Nested test types must exercise reflection fallback.");
 			var injector = new MethodInjector(container);
+			var overloaded = new OverloadedTarget<InjectionDependency>();
+			injector.Inject(overloaded);
+			if (!ReferenceEquals(overloaded.Received, dependency))
+				throw new InvalidOperationException("Fallback must invoke the marked generic overload.");
+
 			var probe = new ArgumentProbe();
 			injector.Inject(probe);
 			if (probe.Arguments.Length != 5 || probe.Arguments.Any(argument => !ReferenceEquals(argument, dependency)))
@@ -46,6 +51,16 @@ internal static partial class ReflectionFallbackTests
 			node.Free();
 		}
 		GD.Print("PASS: reflection fallback preserves user inheritance above Godot framework classes.");
+	}
+
+	private sealed class OverloadedTarget<T>
+	{
+		internal object? Received { get; private set; }
+
+		[Inject]
+		public void Construct(T value) => Received = value;
+
+		public void Construct(InjectionDependency value) => throw new InvalidOperationException("Wrong overload.");
 	}
 
 	private sealed class ArgumentProbe
