@@ -170,6 +170,32 @@ public sealed partial class MethodInjectionGeneratorTests
 		Assert.DoesNotContain("\r", result.Source);
 	}
 
+	[Theory]
+	[InlineData("public void Construct() => System.GC.KeepAlive(this);", 2, ".@Construct()")]
+	[InlineData("public void Construct(Service service) { }", 1, "resolver.Resolve<global::Service>()")]
+	public void EditingBaseMethodReusesUnaffectedOutputs(string method, int cachedCount, string expectedCall)
+	{
+		var parse = new CSharpParseOptions(LanguageVersion.Preview);
+		const string original = "public void Construct() { }";
+		const string source = "public abstract partial class Base : Godot.Node { [Injectra.Inject] " + original + " }";
+		var compilation = CreateCompilation(parse, source, "public partial class Leaf : Base { }",
+			"public partial class Other : Godot.Node { }", "public sealed class Service;");
+		GeneratorDriver driver = CSharpGeneratorDriver.Create([new MethodInjectionGenerator().AsSourceGenerator()], parseOptions: parse,
+			driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+		driver = driver.RunGenerators(compilation);
+
+		var edited = CSharpSyntaxTree.ParseText(source.Replace(original, method), parse);
+		compilation = compilation.ReplaceSyntaxTree(compilation.SyntaxTrees.First(), edited);
+		var result = driver.RunGenerators(compilation).GetRunResult().Results.Single();
+
+		Assert.Empty(result.Diagnostics);
+		Assert.Equal(2, result.GeneratedSources.Length);
+		var outputs = result.TrackedOutputSteps.Values.SelectMany(steps => steps).SelectMany(step => step.Outputs);
+		Assert.Equal(cachedCount, outputs.Count(output => output.Reason == IncrementalStepRunReason.Cached));
+		var leaf = result.GeneratedSources.Single(item => item.HintName == "Leaf.Injectra.g.cs");
+		Assert.Contains(expectedCall, leaf.SourceText.ToString());
+	}
+
 	[Fact]
 	public void UnrelatedAttributeDoesNotTriggerInjection()
 	{
@@ -191,6 +217,17 @@ public sealed partial class MethodInjectionGeneratorTests
 	private static (CSharpCompilation Compilation, string Source, SyntaxTree[] Generated, ImmutableArray<Diagnostic> Diagnostics) GenerateWithDiagnostics(params string[] sources)
 	{
 		var parse = new CSharpParseOptions(LanguageVersion.Preview);
+		var compilation = CreateCompilation(parse, sources);
+		GeneratorDriver driver = CSharpGeneratorDriver.Create([new MethodInjectionGenerator().AsSourceGenerator()], parseOptions: parse);
+		driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out var diagnostics);
+		var errors = updated.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray();
+		Assert.True(errors.Length == 0, string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
+		var generated = updated.SyntaxTrees.Skip(compilation.SyntaxTrees.Count()).ToArray();
+		return ((CSharpCompilation)updated, string.Join("\n", generated.Select(tree => tree.ToString())), generated, diagnostics);
+	}
+
+	private static CSharpCompilation CreateCompilation(CSharpParseOptions parse, params string[] sources)
+	{
 		var support = new[]
 		{
 			"""
@@ -208,15 +245,9 @@ public sealed partial class MethodInjectionGeneratorTests
 			File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "RuntimeSources", "InjectionException.cs")),
 			"global using System;"
 		};
-		var compilation = CSharpCompilation.Create("GeneratedGame_" + Guid.NewGuid().ToString("N"),
+		return CSharpCompilation.Create("GeneratedGame_" + Guid.NewGuid().ToString("N"),
 			sources.Concat(support).Select(source => CSharpSyntaxTree.ParseText(source, parse)), References,
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true));
-		GeneratorDriver driver = CSharpGeneratorDriver.Create([new MethodInjectionGenerator().AsSourceGenerator()], parseOptions: parse);
-		driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out var diagnostics);
-		var errors = updated.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray();
-		Assert.True(errors.Length == 0, string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
-		var generated = updated.SyntaxTrees.Skip(compilation.SyntaxTrees.Count()).ToArray();
-		return ((CSharpCompilation)updated, string.Join("\n", generated.Select(tree => tree.ToString())), generated, diagnostics);
 	}
 
 	private static object? Run(CSharpCompilation compilation)
