@@ -22,7 +22,7 @@ Requires a C# Godot .NET project with the matching addon sources installed. The 
 Install alongside the matching addon release:
 
 ```xml
-<PackageReference Include="Injectra.Godot" Version="0.9.9-alpha.1" PrivateAssets="all"/>
+<PackageReference Include="Injectra.Godot" Version="0.10.0-alpha.1" PrivateAssets="all"/>
 ```
 
 When upgrading, remove `Injectra.Godot.Generation` before adding `Injectra.Godot`. Both packages supply the same generator.

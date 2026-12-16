@@ -40,7 +40,7 @@ Tested with Godot 4.6.1 .NET, `net10.0` and C# 14. Main thread only.
 ```xml
 <ItemGroup>
 	<PackageReference Include="Injectra" Version="0.9.1-alpha.1" />
-	<PackageReference Include="Injectra.Godot" Version="0.9.9-alpha.1" PrivateAssets="all" />
+	<PackageReference Include="Injectra.Godot" Version="0.10.0-alpha.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 
