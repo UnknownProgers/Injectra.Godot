@@ -1,3 +1,4 @@
+#if TOOLS
 using System;
 using System.Linq;
 using Godot;
@@ -202,3 +203,4 @@ internal static class DiagnosticsTests
 	public sealed class ExistingService;
 	public sealed class ChildService;
 }
+#endif

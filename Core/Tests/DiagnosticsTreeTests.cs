@@ -1,3 +1,4 @@
+#if TOOLS
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -184,3 +185,4 @@ internal static class DiagnosticsTreeTests
 		public IBranch Branch { get; } = branch;
 	}
 }
+#endif

@@ -14,6 +14,5 @@
 	<ItemGroup>
 		<Content Include="addons\injectra\icons\icon.png" />
 		<Content Include="addons\injectra\icons\icon.png.import" />
-		<Content Include="addons\injectra\README.md" />
 	</ItemGroup>
 </Project>

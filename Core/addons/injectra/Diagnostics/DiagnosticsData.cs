@@ -1,5 +1,6 @@
 #nullable enable
 
+#if TOOLS || DEBUG
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -144,3 +145,4 @@ internal static class DiagnosticsData
 		return $"{name}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>";
 	}
 }
+#endif

@@ -89,9 +89,16 @@ jobs:
           version = os.environ["PACKAGE_VERSION"]
           with ZipFile(output / f"Injectra.Godot-{version}.zip", "w", ZIP_DEFLATED) as archive:
               for source in sorted(Path("Core/addons/injectra").rglob("*")):
-                  if not source.is_file() or source.suffix not in {".cs", ".uid", ".png", ".svg", ".md", ".cfg", ".tscn"}:
+                  if not source.is_file() or source.suffix not in {".cs", ".uid", ".png", ".svg", ".cfg", ".tscn"}:
                       continue
                   archive.write(source, str(destination / source.relative_to("Core/addons/injectra")))
+              readme = Path("README.md").read_text(encoding="utf-8")
+              readme = readme.replace('src="Core/addons/injectra/icons/', 'src="icons/')
+              repo = "https://github.com/UnknownProgers/Injectra.Godot"
+              for path in ("Core/Demo", "Generator/README.md", "Core/Benchmarks/README.md"):
+                  view = "blob" if path.endswith(".md") else "tree"
+                  readme = readme.replace(f"]({path})", f"]({repo}/{view}/v{version}/{path})")
+              archive.writestr(str(destination / "README.md"), readme)
               archive.write("LICENSE", str(destination / "LICENSE"))
           PY
 

@@ -139,3 +139,9 @@ Automatic updates wait for `IsInitialized`. Set these options before the project
 Enable **Injectra Diagnostics** under **Project Settings → Plugins**. During a run, open
 **Debugger → Injectra → Refresh** to inspect scopes, registrations, overrides and constructor dependencies.
 Inspection is read-only. The runtime works independently of the editor plugin.
+
+## Export
+
+For Godot 4.6.1 .NET, keep the game's `.sln` alongside its `.csproj` when exporting.
+Debug exports support remote diagnostics. Release exports retain an inactive `DiagnosticsBridge`
+for the Autoload, with no snapshot generation or editor UI code.

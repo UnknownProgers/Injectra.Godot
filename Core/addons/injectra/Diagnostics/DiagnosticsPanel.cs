@@ -1,5 +1,6 @@
 #nullable enable
 
+#if TOOLS
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -142,3 +143,4 @@ public partial class DiagnosticsPanel : VBoxContainer
 
 	public void CopySnapshot() => DisplayServer.ClipboardSet(SnapshotText);
 }
+#endif

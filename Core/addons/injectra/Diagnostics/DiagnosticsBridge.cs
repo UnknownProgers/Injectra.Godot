@@ -10,6 +10,8 @@ namespace Injectra.Godot.Diagnostics;
 /// <summary>Captures diagnostics only when the connected editor requests a refresh.</summary>
 public partial class DiagnosticsBridge : Node
 {
+	// The Autoload script must still resolve in release exports.
+#if TOOLS || DEBUG
 	// Reading an ID captures the entire subtree. Cache only the stable ID without retaining the container.
 	private static readonly ConditionalWeakTable<Container, StrongBox<int>> ContainerIds = new();
 	private bool _registered;
@@ -75,4 +77,5 @@ public partial class DiagnosticsBridge : Node
 				CollectScopes(node.GetChild(i, includeInternal: true));
 		}
 	}
+#endif
 }
