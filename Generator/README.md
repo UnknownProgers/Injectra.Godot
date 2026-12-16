@@ -8,10 +8,14 @@ Each declaring class may have at most one injection method, otherwise compiler e
 Overrides inherit `[Inject]`. Repeating the attribute does not change behavior: the virtual slot runs once.
 An override plus another local injection method is a duplicate whether or not the override repeats the attribute.
 Plans preserve base-to-derived slot order; hidden methods have separate calls through their declaring types.
-The addon automatically selects the generated path. Eligible types without injection methods receive an empty plan, avoiding reflection
-discovery. Every plan accepts only its exact runtime type. Nested/generic target classes and custom external bases retain reflection
-fallback.
-Generated calls use the current resolver and preserve injection error causes.
+An implemented public `partial` method can carry `[Inject]` on its declaration or implementation.
+The generated plan calls it once. Eligible types without injection methods receive an empty plan.
+Each plan accepts only its exact runtime type and resolves dependencies from the current scope.
+
+The addon uses reflection for nested, generic, file-local or non-partial targets and for nodes
+with custom base classes from other assemblies. It also falls back when a direct call could select
+the wrong overload on a closed generic base, be omitted by `[Conditional]`, or trigger a blocked
+obsolete or experimental API diagnostic.
 
 The generator is built separately from the game; only its generated C# code becomes part of the game assembly.
 Requires a C# Godot .NET project with the matching addon sources installed. The current addon targets .NET 10.

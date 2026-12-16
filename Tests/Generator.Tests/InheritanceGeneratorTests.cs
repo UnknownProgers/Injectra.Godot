@@ -253,17 +253,51 @@ public sealed partial class MethodInjectionGeneratorTests
 		Assert.Equal("IGG002", Assert.Single(result.Diagnostics).Id);
 	}
 
-	[Fact]
-	public void APartialMethodIsNotCountedTwice()
+	[Theory]
+	[InlineData("[Injectra.Inject]", "")]
+	[InlineData("", "[Injectra.Inject]")]
+	public void ImplementedPartialMethodRunsOnce(string declaration, string implementation)
 	{
-		var result = Generate("""
-		                      using Injectra;
-		                      public partial class Target : Godot.Node
-		                      {
-		                      	[Inject] public partial void Construct();
-		                      	public partial void Construct() { }
-		                      }
-		                      """);
+		var result = Generate(
+			$$"""
+			public partial class Target : Godot.Node
+			{
+				{{declaration}} public partial void Construct();
+			}
+			""",
+			$$"""
+			public partial class Target
+			{
+				public int Calls;
+				{{implementation}} public partial void Construct() => Calls++;
+			}
+
+			public static class Entry
+			{
+				public static bool Run()
+				{
+					using var container = new Injectra.ContainerBuilder().Build();
+					var target = new Target();
+					return (object)target is Injectra.Godot.Generation.IGeneratedInjectable generated
+						&& generated.TryInject(target.GetType(), container) && target.Calls == 1;
+				}
+			}
+			""");
+		Assert.Single(result.Generated);
+		Assert.Equal(true, Run(result.Compilation));
+	}
+
+	[Fact]
+	public void ConditionalPartialImplementationKeepsReflectionFallback()
+	{
+		var result = Generate(
+			"""
+			public partial class Target : Godot.Node
+			{
+				[Injectra.Inject] public partial void Construct();
+				[System.Diagnostics.Conditional("DEBUG")] public partial void Construct() { }
+			}
+			""");
 		Assert.Empty(result.Generated);
 	}
 }

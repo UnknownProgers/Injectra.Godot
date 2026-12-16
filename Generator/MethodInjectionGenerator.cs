@@ -120,7 +120,7 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 	}
 
 	private static bool Supported(IMethodSymbol method) => InjectionSignature.Validate(method) is null
-		&& method.MethodKind == MethodKind.Ordinary && !method.IsPartialDefinition && method.PartialDefinitionPart is null
+		&& method.MethodKind == MethodKind.Ordinary && (!method.IsPartialDefinition || method.PartialImplementationPart is not null)
 		&& !method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.ConditionalAttribute")
 		&& !HasCollidingOverload(method) && !PreventsDirectCall(method) && !PreventsDirectCall(method.ContainingType);
 
