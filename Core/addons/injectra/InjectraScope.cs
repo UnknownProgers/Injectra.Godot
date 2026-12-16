@@ -3,7 +3,6 @@
 using System;
 using Godot;
 using Godot.Collections;
-using Injectra.Lifecycle;
 
 namespace Injectra.Godot;
 
@@ -68,11 +67,6 @@ public partial class InjectraScope : Node
 	protected virtual void Configure(ContainerBuilder builder)
 	{
 	}
-
-	/// <summary>Configures lifecycle phases once on a root scope. Override to register additional phases.</summary>
-	/// <remarks>Call the base method to retain the Godot physics phase. Do not initialize or dispose the manager here.</remarks>
-	protected virtual void ConfigureLifecycle(InjectraLifecycle lifecycle) =>
-		lifecycle.RegisterPhase<IPhysicsTickable, double>(static (service, delta) => service.PhysicsTick(delta));
 
 	internal void Prepare(Container? parentContainer = null)
 	{

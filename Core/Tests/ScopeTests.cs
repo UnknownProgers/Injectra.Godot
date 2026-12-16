@@ -181,7 +181,7 @@ internal static class ScopeTests
 		var parentScope = new InjectraScope();
 
 		using var unrelated = new ContainerBuilder().Build();
-		Throws<InvalidOperationException>(() => new SceneFactory(unrelated).Instantiate<ScopeProbe>(scene, parentScope));
+		Throws<InvalidOperationException>(() => new SceneFactory(unrelated, null, null).Instantiate<ScopeProbe>(scene, parentScope));
 
 		var childScope = factory.Instantiate<ScopeProbe>(scene, parentScope);
 

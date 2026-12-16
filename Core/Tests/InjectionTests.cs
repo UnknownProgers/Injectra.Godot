@@ -121,7 +121,7 @@ internal static partial class InjectionTests
 		source.Free();
 		InjectionNode.Created.Clear();
 
-		var factory = new SceneFactory(resolver);
+		var factory = new SceneFactory(resolver, null, null);
 		dependency.Events.Clear();
 		var instance = factory.Instantiate<InjectionNode>(scene, parent);
 		var instanceChild = instance.GetNode<InjectionNode>("Child");
@@ -167,7 +167,7 @@ internal static partial class InjectionTests
 		InjectionNode.Created.Clear();
 
 		using var empty = new ContainerBuilder().Build();
-		Throws<InjectionException>(() => new SceneFactory(empty).Instantiate<InjectionNode>(scene, parent));
+		Throws<InjectionException>(() => new SceneFactory(empty, null, null).Instantiate<InjectionNode>(scene, parent));
 		Check(InjectionNode.Created.Count == 2 && InjectionNode.Created.All(node => !GodotObject.IsInstanceValid(node)), "A missing dependency must free the entire instantiated subtree.");
 		InjectionNode.Created.Clear();
 
@@ -190,7 +190,7 @@ internal static partial class InjectionTests
 		var builder = new ContainerBuilder();
 		builder.RegisterInstance(dependency);
 		var temporary = builder.Build();
-		var detached = new SceneFactory(temporary).Instantiate<InjectionNode>(scene);
+		var detached = new SceneFactory(temporary, null, null).Instantiate<InjectionNode>(scene);
 		temporary.Dispose();
 		Check(GodotObject.IsInstanceValid(detached), "The factory must not transfer node ownership to the container.");
 		detached.Free();
@@ -199,7 +199,7 @@ internal static partial class InjectionTests
 		using var root = new ContainerBuilder().Build();
 		var childDependency = new InjectionDependency();
 		using var childContainer = root.CreateChild(childBuilder => childBuilder.RegisterInstance(childDependency));
-		instance = new SceneFactory(childContainer).Instantiate<InjectionNode>(scene, parent);
+		instance = new SceneFactory(childContainer, null, null).Instantiate<InjectionNode>(scene, parent);
 		Check(ReferenceEquals(instance.Dependency, childDependency), "Scene placement must not replace the factory's resolver.");
 		instance.Free();
 		InjectionNode.Created.Clear();

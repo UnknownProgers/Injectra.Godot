@@ -35,11 +35,24 @@ Factory injection happens before `_EnterTree()` and `_Ready()`. Godot-loaded sco
 selected descendants' callbacks. Closing a scene scope disposes local owned services and preserves project services.
 
 Open **Lifecycle** on the project Autoload. All settings default to on.
+When **Enabled** is on, `InjectraProjectScope` calls `ConfigureLifecycle` once during setup to register custom phases.
+The three **Auto** settings do not affect whether this method runs.
 
-- Turn off **Enabled** for injection and disposal without lifecycle management.
+- Turn off **Enabled** to skip lifecycle creation and `ConfigureLifecycle`. Injection and disposal still work.
 - Turn off **Auto Initialize** to call `Initialize()` on the resolved `InjectraLifecycle` yourself.
 - Turn off **Auto Tick** to call `Tick(delta)` from your own game loop.
-- Turn off **Auto Physics Tick** to call `Dispatch<IPhysicsTickable, double>(delta)` yourself.
+- Turn off **Auto Physics Tick** to skip physics registration and automatic dispatch.
+  For manual dispatch, override `ConfigureLifecycle` on your project scope and register the phase there.
+
+```csharp
+protected override void ConfigureLifecycle(InjectraLifecycle lifecycle)
+{
+	if (!AutoPhysicsTick)
+		lifecycle.RegisterPhase<IPhysicsTickable, double>(static (service, delta) => service.PhysicsTick(delta));
+}
+```
+
+After initialization, call `lifecycle.Dispatch<IPhysicsTickable, double>(delta)` from your game loop.
 
 Automatic phases wait for successful initialization. Disable each phase you drive manually to avoid duplicate calls.
 

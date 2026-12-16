@@ -60,6 +60,7 @@ internal static class ProjectScopeTests
 		DispatchSettings(autoTick: true, autoPhysics: false);
 		DispatchSettings(autoTick: false, autoPhysics: true);
 		DispatchSettings(autoTick: false, autoPhysics: false);
+		DispatchSettings(autoTick: false, autoPhysics: false, manualPhysics: true);
 		FailedManualInitialization();
 		FailureAndShutdown();
 		GD.Print("PASS: Autoload project lifetime, scene replacement, ancestor overrides, factory context, duplicate rejection and project cleanup.");
@@ -109,6 +110,7 @@ internal static class ProjectScopeTests
 		project.Prepare();
 		var level = new LifecycleScopeProbe();
 		level.Prepare();
+		Check(project.LifecycleConfigurations == 0, "Disabled lifecycle must skip phase configuration.");
 		Check(!level.Container.IsRegistered<InjectraLifecycle>(), "Disabled mode must omit the lifecycle manager.");
 		project._Ready();
 		Check(!project.IsProcessing() && !project.IsPhysicsProcessing(), "Disabled lifecycle must disable both Godot callbacks.");
@@ -134,6 +136,7 @@ internal static class ProjectScopeTests
 		project.Container.Resolve<InjectraLifecycle>().Initialize();
 		var late = new LifecycleScopeProbe();
 		late.Prepare();
+		Check(project.LifecycleConfigurations == 1, "Adding child scopes must not repeat project phase configuration.");
 		Check(level.State.Initializations == 1 && late.State.Initializations == 1, "Each branch must initialize once.");
 		project._Process(0.1);
 		project._PhysicsProcess(0.1);
@@ -143,9 +146,14 @@ internal static class ProjectScopeTests
 		project.Free();
 	}
 
-	private static void DispatchSettings(bool autoTick, bool autoPhysics)
+	private static void DispatchSettings(bool autoTick, bool autoPhysics, bool manualPhysics = false)
 	{
-		var project = new ProjectScopeProbe { AutoTick = autoTick, AutoPhysicsTick = autoPhysics };
+		var project = new ProjectScopeProbe
+		{
+			AutoTick = autoTick,
+			AutoPhysicsTick = autoPhysics,
+			RegisterManualPhysics = manualPhysics
+		};
 		project.Prepare();
 		var level = new LifecycleScopeProbe();
 		level.Prepare();
@@ -159,9 +167,13 @@ internal static class ProjectScopeTests
 		project._PhysicsProcess(0.1);
 		if (!autoTick)
 			lifecycle.Tick(0.1);
-		if (!autoPhysics)
+		if (manualPhysics)
 			lifecycle.Dispatch<IPhysicsTickable, double>(0.1);
-		Check(level.State.Frames == 1 && level.State.PhysicsFrames == 1, "Manual and automatic phases must each run exactly once.");
+		else if (!autoPhysics)
+			Throws<InvalidOperationException>(() => lifecycle.Dispatch<IPhysicsTickable, double>(0.1));
+
+		Check(level.State.Frames == 1, "Frame dispatch must run exactly once.");
+		Check(level.State.PhysicsFrames == (autoPhysics || manualPhysics ? 1 : 0), "Only registered physics phases should run.");
 		level.Free();
 		project.Free();
 	}

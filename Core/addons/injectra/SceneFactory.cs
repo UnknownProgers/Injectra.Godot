@@ -15,17 +15,10 @@ public sealed class SceneFactory
 	private readonly SceneFactory? _parent;
 
 	internal SceneFactory(IResolver resolver, Dictionary<string, PackedScene>? scenes, SceneFactory? parent)
-		: this(resolver)
-	{
-		_scenes = scenes;
-		_parent = parent;
-	}
-
-	/// <summary>Creates a factory whose dependencies are resolved from the supplied resolver.</summary>
-	/// <exception cref="ArgumentNullException">The resolver is null.</exception>
-	public SceneFactory(IResolver resolver)
 	{
 		_injector = new MethodInjector(resolver);
+		_scenes = scenes;
+		_parent = parent;
 	}
 
 	/// <summary>Creates the scene registered for the exact C# node type, using the nearest scope mapping.</summary>

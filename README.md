@@ -104,7 +104,7 @@ It disposes owned singletons and instances registered with `.OwnedByContainer()`
 
 ## SceneFactory
 
-Each scope provides a `SceneFactory`. Inject it to resolve dependencies before `AddChild()`.
+Inject `SceneFactory` from the current scope to resolve dependencies before `AddChild()`.
 
 ```csharp
 var enemy = factory.Instantiate<Enemy>(packedScene, parent);
@@ -121,16 +121,18 @@ For type-based creation, map the exact root script to a scene in `InjectraSceneR
 ## Lifecycle
 
 Configure **Lifecycle** on `InjectraProjectScope`. All four settings default to enabled.
+Override `ConfigureLifecycle` to register custom phases. The project scope calls it once during setup
+only when **Enabled** is on, regardless of the three **Auto** settings.
 
 | Setting | Automatic behavior | Manual control when disabled |
 | --- | --- | --- |
 | Enabled | Registers one `InjectraLifecycle` for the hierarchy | No lifecycle manager. Injection and disposal remain active. |
 | Auto Initialize | Initializes after project injection | `lifecycle.Initialize()` |
 | Auto Tick | Forwards `_Process` | `lifecycle.Tick(delta)` |
-| Auto Physics Tick | Forwards `_PhysicsProcess` | `lifecycle.Dispatch<IPhysicsTickable, double>(delta)` |
+| Auto Physics Tick | Registers the physics phase and forwards `_PhysicsProcess` | No physics phase unless you register it in `ConfigureLifecycle`. |
 
 Expose `IInitializable`, `IFrameTickable` or `IPhysicsTickable` explicitly on singleton or instance registrations.
-Automatic updates wait for `IsInitialized`. Disable the corresponding automatic phase before dispatching it manually.
+Automatic updates wait for `IsInitialized`. Set these options before the project scope starts.
 
 ## Diagnostics
 

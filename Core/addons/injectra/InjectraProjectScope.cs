@@ -27,7 +27,7 @@ public partial class InjectraProjectScope : InjectraScope
 	[Export]
 	public bool AutoTick { get; set; } = true;
 
-	/// <summary>Forward Godot physics steps to the initialized manager.</summary>
+	/// <summary>Register the physics phase and forward Godot physics steps. Disable to omit the phase or register it manually.</summary>
 	[Export]
 	public bool AutoPhysicsTick { get; set; } = true;
 
@@ -49,6 +49,11 @@ public partial class InjectraProjectScope : InjectraScope
 		SetPhysicsProcess(Enabled && AutoPhysicsTick);
 	}
 
+	/// <summary>Registers custom phases once during project preparation when Lifecycle is enabled.</summary>
+	protected virtual void ConfigureLifecycle(InjectraLifecycle lifecycle)
+	{
+	}
+
 	internal void BuildRoot(string? containerName)
 	{
 		if (Active is not null && !ReferenceEquals(Active, this))
@@ -58,7 +63,13 @@ public partial class InjectraProjectScope : InjectraScope
 		var builder = new ContainerBuilder(containerName);
 		Install(builder, null);
 		if (Enabled)
-			builder.UseLifecycle(ConfigureLifecycle);
+			builder.UseLifecycle(lifecycle =>
+			{
+				if (AutoPhysicsTick)
+					lifecycle.RegisterPhase<IPhysicsTickable, double>(static (service, delta) => service.PhysicsTick(delta));
+
+				ConfigureLifecycle(lifecycle);
+			});
 
 		builder.Build(InjectNodes);
 		if (!Enabled)
