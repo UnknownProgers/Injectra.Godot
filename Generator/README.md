@@ -1,4 +1,4 @@
-# Injectra.Godot.Generation
+# Injectra.Godot
 
 Compiler-only method injection for the Injectra Godot addon. This package is a Roslyn analyzer, not a runtime library.
 It requires the addon sources containing `IGeneratedInjectable`; ordinary Injectra services still use constructor injection.
@@ -22,8 +22,10 @@ Requires a C# Godot .NET project with the matching addon sources installed. The 
 Install alongside the matching addon release:
 
 ```xml
-<PackageReference Include="Injectra.Godot.Generation" Version="0.9.9-alpha.1" PrivateAssets="all"/>
+<PackageReference Include="Injectra.Godot" Version="0.9.9-alpha.1" PrivateAssets="all"/>
 ```
+
+When upgrading, remove `Injectra.Godot.Generation` before adding `Injectra.Godot`. Both packages supply the same generator.
 
 No manual analyzer references are needed. Install `Injectra` separately for the runtime container and constructor generation.
 See the [addon repository](https://github.com/UnknownProgers/Injectra.Godot) for runtime setup.

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<AssemblyName>Injectra.Godot.Generation.Tests</AssemblyName>
-		<RootNamespace>Injectra.Godot.Generation.Tests</RootNamespace>
+		<AssemblyName>Injectra.Godot.Generator.Tests</AssemblyName>
+		<RootNamespace>Injectra.Godot.Generator.Tests</RootNamespace>
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
 	</PropertyGroup>

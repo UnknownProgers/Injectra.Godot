@@ -1,7 +1,7 @@
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-namespace Injectra.Godot.Generation;
+namespace Injectra.Godot.Generator;
 
 // Signature validity is independent of whether this generator can emit a direct call for the target type.
 internal static class InjectionSignature

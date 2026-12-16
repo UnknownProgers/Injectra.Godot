@@ -6,10 +6,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace Injectra.Godot.Generation;
+namespace Injectra.Godot.Generator;
 
 /// <summary>Generates direct injection plans in base-to-derived order.</summary>
-[Generator(LanguageNames.CSharp)]
+[GeneratorAttribute(LanguageNames.CSharp)]
 public sealed class MethodInjectionGenerator : IIncrementalGenerator
 {
 	private const string InjectAttribute = "Injectra.InjectAttribute";

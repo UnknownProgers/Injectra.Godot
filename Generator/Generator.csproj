@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFramework>netstandard2.0</TargetFramework>
-		<AssemblyName>Injectra.Godot.Generation</AssemblyName>
-		<RootNamespace>Injectra.Godot.Generation</RootNamespace>
+		<AssemblyName>Injectra.Godot.Generator</AssemblyName>
+		<RootNamespace>Injectra.Godot.Generator</RootNamespace>
 		<IsRoslynComponent>true</IsRoslynComponent>
 		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-		<PackageId>Injectra.Godot.Generation</PackageId>
+		<PackageId>Injectra.Godot</PackageId>
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 		<Authors>UnknownProgers</Authors>
