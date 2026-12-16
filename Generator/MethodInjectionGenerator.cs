@@ -80,9 +80,9 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 
 		var methods = new List<IMethodSymbol>();
 		var virtualSlots = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
-		hierarchy.Reverse();
-		foreach (var parent in hierarchy)
+		for (var i = hierarchy.Count - 1; i >= 0; i--)
 		{
+			var parent = hierarchy[i];
 			if (!SymbolEqualityComparer.Default.Equals(parent.ContainingAssembly, compilation.Assembly))
 			{
 				// Framework bases do not declare Injectra methods; custom external bases require reflection.
@@ -91,25 +91,32 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 				return null;
 			}
 
-			var declared = InjectionMethods(parent, attribute);
-			if (declared.Length > 1 || declared.Any(method => !Supported(method)))
+			var isTarget = i == 0;
+			var declared = isTarget ? ownMethods : InjectionMethods(parent, attribute);
+			if (declared.Length == 0)
+				continue;
+			if (declared.Length > 1)
 				return null;
-			foreach (var method in declared)
+
+			var method = declared[0];
+			if (!isTarget && InjectionSignature.Validate(method) is not null)
+				return null;
+			if (!CanCallDirectly(method))
+				return null;
+
+			if (method.IsVirtual || method.IsOverride || method.IsAbstract)
 			{
 				var root = method;
 				while (root.OverriddenMethod is { } overridden)
 					root = overridden;
-				if (method.IsVirtual || method.IsOverride || method.IsAbstract)
+				if (virtualSlots.TryGetValue(root.OriginalDefinition, out var index))
 				{
-					if (virtualSlots.TryGetValue(root.OriginalDefinition, out var index))
-					{
-						methods[index] = method;
-						continue;
-					}
-					virtualSlots.Add(root.OriginalDefinition, methods.Count);
+					methods[index] = method;
+					continue;
 				}
-				methods.Add(method);
+				virtualSlots.Add(root.OriginalDefinition, methods.Count);
 			}
+			methods.Add(method);
 		}
 		return (type.ToDisplayString() + ".Injectra.g.cs", InjectionSourceEmitter.Emit(type, methods), null);
 	}
@@ -125,8 +132,8 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 		return false;
 	}
 
-	private static bool Supported(IMethodSymbol method) => InjectionSignature.Validate(method) is null
-		&& method.MethodKind == MethodKind.Ordinary && (!method.IsPartialDefinition || method.PartialImplementationPart is not null)
+	private static bool CanCallDirectly(IMethodSymbol method) => method.MethodKind == MethodKind.Ordinary
+		&& (!method.IsPartialDefinition || method.PartialImplementationPart is not null)
 		&& !method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.ConditionalAttribute")
 		&& !HasCollidingOverload(method) && !PreventsDirectCall(method) && !PreventsDirectCall(method.ContainingType);
 
