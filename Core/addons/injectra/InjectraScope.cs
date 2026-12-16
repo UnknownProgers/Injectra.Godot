@@ -19,12 +19,17 @@ namespace Injectra.Godot;
 public partial class InjectraScope : Node
 {
 	private Container? _container;
+	private Array<ResourceInstaller>? _installers;
 	private bool _closed;
 	internal Container? PreparedContainer => _container;
 
 	/// <summary>Installers executed in array order before the container is built.</summary>
 	[Export]
-	public Array<ResourceInstaller> Installers { get; set; } = [];
+	public Array<ResourceInstaller> Installers
+	{
+		get => _installers ??= [];
+		set => _installers = value;
+	}
 
 	/// <summary>Optional scene mappings. Missing types fall back to ancestor scopes.</summary>
 	[Export]
@@ -146,14 +151,7 @@ public partial class InjectraScope : Node
 			throw new InvalidOperationException("The scene registry has been freed.");
 
 		var scenes = SceneRegistry?.CreateLookup();
-		foreach (var installer in Installers)
-		{
-			if (installer is null || !IsInstanceValid(installer))
-				throw new InvalidOperationException("A scope installer is null or has been freed.");
-
-			installer.Install(builder);
-		}
-
+		InstallResources(builder);
 		Configure(builder);
 		builder.RegisterInstance<InjectraScope>(this);
 		if (this is InjectraProjectScope project)
@@ -165,6 +163,20 @@ public partial class InjectraScope : Node
 			parentContainer?.TryResolve<SceneFactory>(out parentFactory);
 			return new SceneFactory(resolver, scenes, parentFactory);
 		}, Lifetime.Singleton);
+	}
+
+	private void InstallResources(ContainerBuilder builder)
+	{
+		if (_installers is null)
+			return;
+
+		foreach (var installer in _installers)
+		{
+			if (installer is null || !IsInstanceValid(installer))
+				throw new InvalidOperationException("A scope installer is null or has been freed.");
+
+			installer.Install(builder);
+		}
 	}
 
 	private void Close()

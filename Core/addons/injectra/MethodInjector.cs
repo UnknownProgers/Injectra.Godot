@@ -88,6 +88,7 @@ internal sealed class MethodInjector
 		var count = root.GetChildCount();
 		if (count == 0)
 			return;
+
 		if (count == 1)
 		{
 			InjectChild(root.GetChild(0));

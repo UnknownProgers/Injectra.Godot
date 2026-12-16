@@ -455,7 +455,7 @@ The editor build used compiler optimizations with tiered compilation disabled.
 | Reflection injection, new injector | 57 ns | 24 B |
 | Instantiate a single-node PackedScene | 1.48 µs | 328 B |
 | Instantiate through SceneFactory and inject the root | 1.56 µs | 328 B |
-| Create and prepare a child scope with four user registrations | 2.52 µs | 3,816 B |
+| Create and prepare a child scope with four user registrations | 1.88 µs | 3,648 B |
 
 Injection uses an existing node with three singleton arguments. Warmup prepares the shared reflection plan
 before timing either injector scenario. The scene and child scope stay outside the scene tree.

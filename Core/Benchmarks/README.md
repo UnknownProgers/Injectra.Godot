@@ -4,6 +4,20 @@ Short microbenchmarks running on the Godot main thread with real nodes, the actu
 `MethodInjector`, generated injection code and an Injectra container.
 No runtime injector changes or simulated Godot types are required.
 
+## Lazy scope installers on .NET 10 — 2026-12-16
+
+A scope configured entirely in code now skips creating and enumerating an empty
+Godot array. Reading `Installers` creates the array on demand. Scenes that supply
+an installer array still use it, even when it is empty.
+
+| Preparation suite | Before (ns/op) | After (ns/op) | Before (managed B/op) | After (managed B/op) |
+| --- | ---: | ---: | ---: | ---: |
+| Construct BenchmarkScope | 806.10 | 294.02 | 256 | 136 |
+| Construct and prepare, four code registrations | 2694.61 | 2007.01 | 3816 | 3648 |
+
+Medians of three runs using the preparation command below. The same full operation
+measured 1878.92 ns and 3648 managed bytes in the container suite.
+
 ## InjectTree on .NET 10 — 2026-12-16
 
 The traversal skips child collections for leaves and directly visits a single child.

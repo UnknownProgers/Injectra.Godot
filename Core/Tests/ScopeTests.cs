@@ -30,9 +30,9 @@ internal static class ScopeTests
 		var codeInstaller = new ServiceInstaller();
 		var scope = new ScopeProbe
 		{
-			Installers = [resourceInstaller],
 			ConfigureRegistrations = codeInstaller.Install
 		};
+		scope.Installers.Add(resourceInstaller);
 
 		Throws<InvalidOperationException>(() => _ = scope.Container);
 		parent.AddChild(scope);
