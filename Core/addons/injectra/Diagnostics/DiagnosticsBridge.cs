@@ -17,7 +17,7 @@ public partial class DiagnosticsBridge : Node
 	public override void _EnterTree()
 	{
 		ProcessMode = ProcessModeEnum.Disabled;
-		if (!EngineDebugger.IsActive())
+		if (!EngineDebugger.IsActive() || EngineDebugger.HasCapture("injectra"))
 			return;
 
 		EngineDebugger.RegisterMessageCapture("injectra", Callable.From<string, VariantArray, bool>(Capture));
@@ -26,8 +26,12 @@ public partial class DiagnosticsBridge : Node
 
 	public override void _ExitTree()
 	{
-		if (_registered)
-			EngineDebugger.UnregisterMessageCapture("injectra");
+		if (!_registered)
+			return;
+
+		// A deferred refresh may still run after this node leaves the tree.
+		_registered = false;
+		EngineDebugger.UnregisterMessageCapture("injectra");
 	}
 
 	private bool Capture(string message, VariantArray data)
