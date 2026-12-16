@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 using VariantArray = Godot.Collections.Array;
 
@@ -9,6 +10,8 @@ namespace Injectra.Godot.Diagnostics;
 /// <summary>Captures diagnostics only when the connected editor requests a refresh.</summary>
 public partial class DiagnosticsBridge : Node
 {
+	// Reading an ID captures the entire subtree. Cache only the stable ID without retaining the container.
+	private static readonly ConditionalWeakTable<Container, StrongBox<int>> ContainerIds = new();
 	private bool _registered;
 
 	public override void _EnterTree()
@@ -58,10 +61,14 @@ public partial class DiagnosticsBridge : Node
 		void CollectScopes(Node node)
 		{
 			if (node is InjectraScope { PreparedContainer: { } container })
-				paths.Add(container.GetDiagnostics().Id, node.GetPath().ToString());
+			{
+				var id = ContainerIds.GetValue(container, static key => new StrongBox<int>(key.GetDiagnostics().Id)).Value;
+				paths.Add(id, node.GetPath().ToString());
+			}
 
-			foreach (var child in node.GetChildren(includeInternal: true))
-				CollectScopes(child);
+			var count = node.GetChildCount(includeInternal: true);
+			for (var i = 0; i < count; i++)
+				CollectScopes(node.GetChild(i, includeInternal: true));
 		}
 	}
 }

@@ -112,12 +112,21 @@ internal static class DiagnosticsTests
 			.Single(row => row[1].AsString() == $"Container #{detachedId} (Detached)");
 		Check(detachedRow[5].AsString().Contains("Scope path: none"), "A detached scope has no absolute scene-tree path and must not borrow one.");
 
+		var oldId = combat.Container.GetDiagnostics().Id;
+		var replacement = new InjectraScope { Name = "Combat" };
+		combat.Free();
+		level.AddChild(replacement);
 		var oldPath = inventory.GetPath().ToString();
 		inventory.Name = "RenamedInventory";
 		Check(inventory.Container.Name == "Inventory", "Renaming a node must preserve its original container name.");
 		var refreshedRows = DiagnosticsBridge.CaptureTree(parent.GetTree().Root)[1].AsGodotArray();
 		Check(refreshedRows.Select(value => value.AsGodotArray()).Any(row => row[1].AsString() == $"Container #{inventoryId} (RenamedInventory)"),
 			"Refreshing must update the scope node name in the container label.");
+		var replacementId = replacement.Container.GetDiagnostics().Id;
+		Check(refreshedRows.Select(value => value.AsGodotArray()).Any(row => row[1].AsString() == $"Container #{replacementId} (Combat)"),
+			"Refresh must discover scopes added after the first capture.");
+		Check(!refreshedRows.Select(value => value.AsGodotArray()).Any(row => row[1].AsString() == $"Container #{oldId} (Combat)"),
+			"Refresh must drop scopes closed after the first capture.");
 		var previewId = preview.Container.GetDiagnostics().Id;
 		var previewRow = refreshedRows.Select(value => value.AsGodotArray()).Single(row => row[1].AsString() == $"Container #{previewId} (Preview)");
 		Check(previewRow[5].AsString().Contains(preview.GetPath().ToString()), "Refreshing must update descendant paths after a rename.");
