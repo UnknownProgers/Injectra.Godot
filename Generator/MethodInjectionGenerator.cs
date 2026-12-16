@@ -16,7 +16,7 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 	private const string GeneratedContract = "Injectra.Godot.Generation.IGeneratedInjectable";
 	private static readonly DiagnosticDescriptor MultipleMethods = new(
 		"IGG001", "Multiple injection methods in one class",
-		"Type '{0}' declares more than one injection method; declare at most one per class",
+		"Only one injection method per class is allowed. Conflicting methods are {0}.",
 		"Usage", DiagnosticSeverity.Error, isEnabledByDefault: true);
 	private static readonly DiagnosticDescriptor InvalidMethod = new(
 		"IGG002", "Invalid injection method signature",
@@ -64,7 +64,13 @@ public sealed class MethodInjectionGenerator : IIncrementalGenerator
 
 		var ownMethods = InjectionMethods(type, attribute);
 		if (ownMethods.Length > 1)
-			return ("", null, Diagnostic.Create(MultipleMethods, declaration.Identifier.GetLocation(), type.ToDisplayString()));
+		{
+			var duplicate = ownMethods[1];
+			var related = ownMethods.Where((_, index) => index != 1);
+			var signatures = string.Join(", ", ownMethods.Select(method => method.ToDisplayString()));
+			return ("", null, Diagnostic.Create(MultipleMethods, duplicate.Locations[0],
+				related.Select(method => method.Locations[0]), signatures));
+		}
 		if (ownMethods.Length == 1 && InjectionSignature.Validate(ownMethods[0]) is { } invalid)
 			return ("", null, Diagnostic.Create(InvalidMethod, invalid.Location, ownMethods[0].ToDisplayString(), invalid.Reason));
 

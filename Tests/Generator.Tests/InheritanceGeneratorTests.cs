@@ -232,10 +232,22 @@ public sealed partial class MethodInjectionGeneratorTests
 	public void DuplicateMethodsAcrossPartialDeclarationsProduceOneDiagnostic()
 	{
 		var result = GenerateWithDiagnostics(
-			"public partial class Target : Godot.Node { [Injectra.Inject] public void First() { } }",
-			"public partial class Target { [Injectra.Inject] public void Second() { } }");
-		Assert.Equal("IGG001", Assert.Single(result.Diagnostics).Id);
+			"public partial class Target : Godot.Node { }",
+			"public partial class Target { [Injectra.Inject] public void First() { } }",
+			"public partial class Target { [Injectra.Inject] public void Second() { } }",
+			"public partial class Target { [Injectra.Inject] public void Third() { } }");
+		var diagnostic = Assert.Single(result.Diagnostics);
+		Assert.Equal("IGG001", diagnostic.Id);
+		Assert.Equal("Second", Identifier(diagnostic.Location));
+		Assert.Collection(diagnostic.AdditionalLocations,
+			location => Assert.Equal("First", Identifier(location)),
+			location => Assert.Equal("Third", Identifier(location)));
+		Assert.Contains("Target.First()", diagnostic.GetMessage());
+		Assert.Contains("Target.Second()", diagnostic.GetMessage());
+		Assert.Contains("Target.Third()", diagnostic.GetMessage());
 		Assert.Empty(result.Generated);
+
+		static string Identifier(Location location) => location.SourceTree!.GetText().ToString(location.SourceSpan);
 	}
 
 	[Fact]
