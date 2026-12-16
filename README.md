@@ -12,8 +12,8 @@
   <a href="https://github.com/UnknownProgers/Injectra.Godot/releases">
     <img src="https://img.shields.io/github/v/release/UnknownProgers/Injectra.Godot?include_prereleases&amp;label=release" alt="GitHub Releases"/>
   </a>
-  <a href="https://www.nuget.org/packages/Injectra.Godot/">
-    <img src="https://img.shields.io/nuget/vpre/Injectra.Godot?label=NuGet" alt="Injectra.Godot on NuGet"/>
+  <a href="https://www.nuget.org/packages/Injectra.Godot.Generation/">
+    <img src="https://img.shields.io/nuget/vpre/Injectra.Godot.Generation?label=generator" alt="Injectra.Godot.Generation on NuGet"/>
   </a>
 </p>
 
@@ -33,14 +33,13 @@ Tested with Godot 4.6.1 .NET, `net10.0` and C# 14. Main thread only.
 
 1. Extract the [release ZIP](https://github.com/UnknownProgers/Injectra.Godot/releases) at the project root so the addon lives at `res://addons/injectra/`.
 2. Add the package references below to your game project. Match the generator version to the addon release.
-   When upgrading, replace the `Injectra.Godot.Generation` reference with `Injectra.Godot`.
 3. Build the project. Register one `InjectraProjectScope` scene under **Globals → Autoload**, before dependent Autoloads.
    The project scope is required even when running a single scene.
 
 ```xml
 <ItemGroup>
 	<PackageReference Include="Injectra" Version="0.9.1-alpha.1" />
-	<PackageReference Include="Injectra.Godot" Version="0.10.0-alpha.1" PrivateAssets="all" />
+	<PackageReference Include="Injectra.Godot.Generation" Version="0.10.0-alpha.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 

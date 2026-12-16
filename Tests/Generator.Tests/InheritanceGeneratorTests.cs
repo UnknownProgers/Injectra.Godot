@@ -1,7 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Xunit;
 
-namespace Injectra.Godot.Generator.Tests;
+namespace Injectra.Godot.Generation.Tests;
 
 public sealed partial class MethodInjectionGeneratorTests
 {

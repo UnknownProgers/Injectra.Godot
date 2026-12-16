@@ -8,8 +8,8 @@ release = Path("release")
 source = Path("Core/addons/injectra")
 destination = Path("addons/injectra")
 
-with ZipFile(release / f"Injectra.Godot.{version}.nupkg") as package:
-    analyzer = "analyzers/dotnet/cs/Injectra.Godot.Generator.dll"
+with ZipFile(release / f"Injectra.Godot.Generation.{version}.nupkg") as package:
+    analyzer = "analyzers/dotnet/cs/Injectra.Godot.Generation.dll"
     if [name for name in package.namelist() if name.endswith(".dll")] != [analyzer]:
         raise SystemExit("Expected only the method generator DLL under analyzers/dotnet/cs.")
     for name in ("README.md", "Icon.png", analyzer):

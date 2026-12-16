@@ -8,7 +8,7 @@ mkdir "$game" "$work/feed"
 cp global.json Core/project.godot Core/main.tscn "$game/"
 cp -r Core/Demo "$game/"
 unzip -q "release/Injectra.Godot-$PACKAGE_VERSION.zip" -d "$game"
-generator="Injectra.Godot"
+generator="Injectra.Godot.Generation"
 cp "release/$generator.$PACKAGE_VERSION.nupkg" "$work/feed/"
 export NUGET_PACKAGES="$work/packages"
 cd "$game"
@@ -22,7 +22,7 @@ cat > NuGet.Config <<'XML'
     <add key="nuget" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
-    <packageSource key="local"><package pattern="Injectra.Godot" /></packageSource>
+    <packageSource key="local"><package pattern="Injectra.Godot.Generation" /></packageSource>
     <packageSource key="nuget"><package pattern="*" /></packageSource>
   </packageSourceMapping>
 </configuration>

@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
-namespace Injectra.Godot.Generator;
+namespace Injectra.Godot.Generation;
 
 internal static class InjectionSourceEmitter
 {
