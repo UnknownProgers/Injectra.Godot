@@ -11,7 +11,7 @@ namespace Injectra.Godot.Diagnostics;
 
 internal static class DiagnosticsData
 {
-	// Wire format: [text tree, rows]. Each row: [parent index, label, state, lifetime, source, details].
+	// Wire format: [text tree, rows]. Each row: [parent index, label, state, lifetime, source, details, key].
 	internal static VariantArray Capture(IEnumerable<(string Name, Container Container)> roots,
 		IReadOnlyDictionary<int, string>? scopePaths = null)
 	{
@@ -33,7 +33,7 @@ internal static class DiagnosticsData
 			var name = string.IsNullOrEmpty(scopePath) ? container.Name : scopePath[(scopePath.LastIndexOf('/') + 1)..];
 			if (!string.IsNullOrEmpty(name))
 				label += $" ({name})";
-			var row = AddRow(parent, label, "", "", "", $"Container #{container.Id}\nScope path: {scopePath ?? "none (no attached scope)"}\nParent: {container.ParentId?.ToString() ?? "none"}\nLocal entries: {container.Registrations.Count}\nChildren: {container.Children.Count}");
+			var row = AddRow(parent, $"container:{container.Id}", label, "", "", "", $"Container #{container.Id}\nScope path: {scopePath ?? "none (no attached scope)"}\nParent: {container.ParentId?.ToString() ?? "none"}\nLocal entries: {container.Registrations.Count}\nChildren: {container.Children.Count}");
 			foreach (var child in container.Children.OrderBy(child => $"Container #{child.Id}", StringComparer.OrdinalIgnoreCase))
 				AddContainer(child, row, paths);
 
@@ -56,7 +56,7 @@ internal static class DiagnosticsData
 				var definitions = members.Where(member => member.ImplementationType.IsGenericTypeDefinition).ToArray();
 				var groupRow = definitions.Length == 1
 					? AddRegistration(definitions[0], row, container.Id, TypeName(family))
-					: AddRow(row, TypeName(family), "Generic group", "", "",
+					: AddRow(row, $"group:{family.FullName}", TypeName(family), "Generic group", "", "",
 						$"Generic contract: {family.FullName}\nRegistrations: {members.Length}");
 				foreach (var member in members
 					         .Where(member => definitions.Length != 1 || !ReferenceEquals(member, definitions[0]))
@@ -71,8 +71,9 @@ internal static class DiagnosticsData
 			var source = $"Container #{registration.DeclaringContainerId}";
 			if (registration.OverriddenContracts.Count != 0)
 				source += " · Override";
+			var contracts = string.Join("\n  ", registration.Contracts.Select(type => type.FullName));
 			var details = $"Implementation: {registration.ImplementationType.FullName}\n"
-				+ $"Contracts:\n  {string.Join("\n  ", registration.Contracts.Select(type => type.FullName))}\n"
+				+ $"Contracts:\n  {contracts}\n"
 				+ $"Lifetime: {registration.Lifetime}\nCreation: {registration.Activation}\n"
 				+ $"Cached instance: {registration.IsCreated}\nOwnership: {registration.Ownership}\n"
 				+ $"Owner container: {registration.OwnerContainerId?.ToString() ?? "none"}\nDeclared in: {source}\n"
@@ -83,7 +84,8 @@ internal static class DiagnosticsData
 				details += "\nFactory dependencies are unknown.";
 			if (registration.ImplementationType.IsGenericTypeDefinition)
 				details += "\nDependencies are deferred until generic closure.";
-			var row = AddRow(parent, label, registration.IsCreated ? "● Created" : "○ Registered",
+			var key = $"registration:{registration.ImplementationType.FullName}:{contracts}";
+			var row = AddRow(parent, key, label, registration.IsCreated ? "● Created" : "○ Registered",
 				registration.Lifetime.ToString(), source, details);
 			AddDependencies(registration.Dependencies, row, containerId);
 			return row;
@@ -110,15 +112,15 @@ internal static class DiagnosticsData
 					details += "\nFactory dependencies are unknown.";
 				if (dependency.ImplementationType?.IsGenericTypeDefinition == true)
 					details += "\nDependencies are deferred until generic closure.";
-				var row = AddRow(parent, label, state, "", source, details);
+				var row = AddRow(parent, $"dependency:{dependency.ContractType.FullName}", label, state, "", source, details);
 				AddDependencies(dependency.Dependencies, row, containerId);
 			}
 		}
 
-		int AddRow(int parent, string label, string state, string lifetime, string source, string details)
+		int AddRow(int parent, string key, string label, string state, string lifetime, string source, string details)
 		{
 			var index = rows.Count;
-			rows.Add(new VariantArray { parent, label, state, lifetime, source, details });
+			rows.Add(new VariantArray { parent, label, state, lifetime, source, details, key });
 			return index;
 		}
 	}

@@ -149,6 +149,11 @@ internal static class DiagnosticsTests
 		panel.SetActive(true);
 		panel.RefreshButton.EmitSignal(Button.SignalName.Pressed);
 		Check(requests == 1, "Refresh must send one request, without an automatic polling loop.");
+		var legacy = DiagnosticsData.Capture([("Test scope", container)]);
+		foreach (var row in legacy[1].AsGodotArray())
+			row.AsGodotArray().Resize(6);
+		panel.ShowSnapshot(legacy);
+		Check(panel.Entries.GetRoot().GetFirstChild().GetFirstChild() is not null, "Older snapshots must still render.");
 		panel.ShowSnapshot(DiagnosticsData.Capture([("Test scope", container)]));
 
 		var containerRow = panel.Entries.GetRoot().GetFirstChild();
@@ -159,6 +164,11 @@ internal static class DiagnosticsTests
 		Check(!panel.Details.Editable, "Details must be read-only.");
 		Check(!panel.CopyButton.Disabled && panel.SnapshotText.Length > 0, "A captured snapshot must be available for copying.");
 		Check(panel.Entries.GetColumnTitle(0) == panel.ColumnTitles[0], "Scene-authored column titles must be applied.");
+
+		containerRow.Select(0);
+		panel.ShowSnapshot(DiagnosticsData.Capture([("Renamed", container)]));
+		Check(panel.Entries.GetSelected() == panel.Entries.GetRoot().GetFirstChild() && panel.Details.Text.Contains("Scope path: Renamed"),
+			"Renaming a scope must preserve selection and update details.");
 
 		panel.SetActive(false);
 

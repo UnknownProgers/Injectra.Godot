@@ -19,6 +19,7 @@ public partial class DiagnosticsPanel : VBoxContainer
 	[Export] public Button RefreshButton { get; set; } = null!;
 	[Export] public Button CopyButton { get; set; } = null!;
 
+	private readonly List<(TreeItem Item, string Key)> _items = [];
 	private bool _changingCollapse;
 
 	internal Action? RefreshRequested { get; set; }
@@ -40,6 +41,7 @@ public partial class DiagnosticsPanel : VBoxContainer
 		RefreshButton.Disabled = !active;
 		CopyButton.Disabled = true;
 		SnapshotText = "";
+		_items.Clear();
 		Entries.Clear();
 		Details.Text = "";
 		Status.Text = active ? "Game connected. Press Refresh to inspect live containers." : "Run the project from the editor to inspect Injectra.";
@@ -55,10 +57,22 @@ public partial class DiagnosticsPanel : VBoxContainer
 	{
 		SnapshotText = data[0].AsString();
 		var rows = data[1].AsGodotArray();
+		var expanded = new HashSet<string>();
+		var selected = Entries.GetSelected();
+		string? selectedKey = null;
+		foreach (var (item, key) in _items)
+		{
+			if (!item.Collapsed)
+				expanded.Add(key);
+			if (item == selected)
+				selectedKey = key;
+		}
+
+		_items.Clear();
 		Entries.Clear();
 		Details.Text = "";
 		var root = Entries.CreateItem();
-		var items = new List<TreeItem>();
+		var occurrences = new Dictionary<string, int>();
 		_changingCollapse = true;
 		try
 		{
@@ -66,7 +80,16 @@ public partial class DiagnosticsPanel : VBoxContainer
 			{
 				var row = value.AsGodotArray();
 				var parent = row[0].AsInt32();
-				var item = Entries.CreateItem(parent < 0 ? root : items[parent]);
+				var item = Entries.CreateItem(parent < 0 ? root : _items[parent].Item);
+				// Games started before an editor reload may still send six-column rows.
+				var key = row.Count > 6 ? row[6].AsString() : row[5].AsString();
+				if (parent >= 0 && !key.StartsWith("container:", StringComparison.Ordinal))
+					key = $"{_items[parent].Key}/{key}";
+				// A constructor can request the same contract more than once.
+				var index = occurrences.GetValueOrDefault(key);
+				occurrences[key] = index + 1;
+				if (index > 0)
+					key += $"#{index}";
 				for (var column = 0; column < 4; column++)
 				{
 					var text = row[column + 1].AsString();
@@ -75,8 +98,10 @@ public partial class DiagnosticsPanel : VBoxContainer
 				}
 				item.SetMetadata(0, row[5]);
 				item.DisableFolding = parent < 0;
-				item.Collapsed = parent >= 0;
-				items.Add(item);
+				item.Collapsed = parent >= 0 && !expanded.Contains(key);
+				_items.Add((item, key));
+				if (key == selectedKey)
+					item.Select(0);
 			}
 		}
 		finally

@@ -114,9 +114,24 @@ internal static class DiagnosticsTreeTests
 			panel.Entries.EmitSignal(Tree.SignalName.ItemCollapsed, registration);
 			Check(Descendants(registration).All(item => !item.Collapsed), "Shift must expand the selected registration branch.");
 			Check(Children(root).Where(item => item != registration).All(item => item.Collapsed), "Recursive expansion must leave sibling registrations closed.");
+			dependency.Select(0);
+			using var child = container.CreateChild();
 			panel.ShowSnapshot(DiagnosticsData.Capture([("Root", container)]));
 			var refreshedRoot = panel.Entries.GetRoot().GetFirstChild();
-			Check(!refreshedRoot.Collapsed && Descendants(refreshedRoot).Skip(1).All(item => item.Collapsed), "Refresh while Shift is held must keep only the root open.");
+			var refreshed = Children(refreshedRoot).Single(item => item.GetText(0) == nameof(GraphRoot));
+			Check(!refreshed.Collapsed && !refreshed.GetFirstChild().Collapsed, "Refresh must preserve nested expansion.");
+			Check(Children(refreshedRoot).Where(item => item != refreshed).All(item => item.Collapsed),
+				"Refresh with Shift held must leave new and previously closed siblings collapsed.");
+			Check(panel.Entries.GetSelected() == refreshed.GetFirstChild(), "Selection must follow a dependency when row indices change.");
+			Modifier(Key.Shift, false);
+
+			var childRow = refreshedRoot.GetFirstChild();
+			childRow.Select(0);
+			child.Dispose();
+			using var replacement = container.CreateChild();
+			panel.ShowSnapshot(DiagnosticsData.Capture([("Root", container)]));
+			Check(panel.Entries.GetSelected() is null && panel.Details.Text.Length == 0,
+				"A replacement container must not inherit the previous selection.");
 		}
 		finally
 		{
