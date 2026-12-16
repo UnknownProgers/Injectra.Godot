@@ -17,6 +17,10 @@ func _run():
 			return
 
 		var panel = _find_panel(EditorInterface.get_base_control())
+		var tabs = panel.get_parent() as TabContainer
+		if not _check(tabs != null and tabs.get_tab_title(tabs.get_tab_idx_from_control(panel)) == "Injectra",
+			"The debugger tab must keep its Injectra title on run %d." % (cycle + 1)):
+			return
 		panel.get("RefreshButton").emit_signal("pressed")
 		var captured = await _wait_for(func(): return not panel.get("CopyButton").disabled)
 		if not _check(captured, "Refresh did not receive a snapshot on run %d." % (cycle + 1)):
@@ -36,7 +40,8 @@ func _run():
 				"--no-restore", "--configuration", "Debug", "-t:Rebuild", "--verbosity", "quiet"], output)
 			if not _check(result == 0, "C# rebuild failed: %s" % str(output)):
 				return
-			var replaced = await _wait_for(func(): return not is_instance_valid(panel))
+			var panel_id = panel.get_instance_id()
+			var replaced = await _wait_for(func(): return not is_instance_id_valid(panel_id))
 			if not _check(replaced, "Assembly reload must replace the old diagnostics panel."):
 				return
 

@@ -37,6 +37,8 @@ public partial class InjectraDebuggerPlugin : EditorDebuggerPlugin
 			session.Stopped -= panel.SessionStopped;
 			session.RemoveSessionTab(panel);
 			panel.RefreshRequested = null;
+			// A reload can add the replacement tab before QueueFree releases the old name.
+			panel.Name = $"ClosingInjectra{panel.GetInstanceId()}";
 			panel.QueueFree();
 		}
 		_panels.Clear();
